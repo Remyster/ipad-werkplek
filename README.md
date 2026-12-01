@@ -978,3 +978,7 @@ zijn nog niet geverifieerd.
 
 - **LWS:** nieuw blok **Opstelling helofytenfilters** (VF 3 · VF 2 · VF 1 · kast · HF 1 · HF 2 · HF 3: de buitenste zijn 3, richting de kast lopen ze af tot 1) en de **Meetronde** in looproute-volgorde met per punt een vinkje: LS 2-2, PWN IJM Dijk, LS 1-1, LS 2-1, LS 1-2, INF Helo, VF 3, VF 2, VF 1, HF 1, HF 2, HF 3, LS 1-3, LS 2-3, LS 2-2.
 - **AKF/DWAT:** de meetvelden (pH, O2, EGV, temperatuur, enz.) openen meteen het **cijfertoetsenbord**. Boven het veld waarin je typt staan knopjes **/ , . : -**, zodat de "/" altijd te typen is (bv. O2 95/8,9).
+
+## Versie 29.2
+
+- **Meetlijst leegmaken bewaart eerst een reserve.** De meting gaat naar **↩ Vorige metingen** onder de knop (de laatste 3; bij de vierde valt de oudste eraf). Per reserve zie je wanneer hij is leeggemaakt, van welke meetdatum en hoeveel velden, met **Terugzetten**. Staat er op dat moment iets in de lijst, dan gaat dat eerst zelf naar de reserves, dus terugzetten wist nooit iets. De reserves zitten in het document zelf en gaan mee naar de cloud, dus ze staan op al je apparaten.

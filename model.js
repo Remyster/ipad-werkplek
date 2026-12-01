@@ -68,6 +68,12 @@
             (typeof value === "string" && value.length > 20000)))) {
         throw new Error("Een opgeslagen meetlijst is ongeldig; de opslag is niet overschreven.");
       }
+      if (doc.meetBackups !== undefined && (!Array.isArray(doc.meetBackups) || doc.meetBackups.length > 3 ||
+          doc.meetBackups.some(item => !item || !finite(item.at) || !item.formData || typeof item.formData !== "object" || Array.isArray(item.formData) ||
+            Object.keys(item.formData).length > 250 || Object.values(item.formData).some(value => !["string", "boolean"].includes(typeof value) ||
+              (typeof value === "string" && value.length > 20000))))) {
+        throw new Error("Bewaarde vorige metingen zijn ongeldig; de opslag is niet overschreven.");
+      }
       ids.add(doc.id);
       if ((doc.transcript !== undefined && (typeof doc.transcript !== "string" || doc.transcript.length > 20000)) ||
           (doc.transcriptStrokes !== undefined && !Number.isInteger(doc.transcriptStrokes))) {

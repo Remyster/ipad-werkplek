@@ -1512,18 +1512,58 @@
     const clearButton = document.createElement("button");
     clearButton.type = "button";
     clearButton.textContent = "Meetlijst leegmaken";
+    // Leegmaken bewaart de meting eerst als reserve (laatste 3, oudste valt eraf). De reserves
+    // zitten in het document zelf, dus ze gaan mee naar de cloud en staan op al je apparaten.
+    const ingevuld = formData => Object.entries(formData || {}).filter(([, value]) => value !== "" && value !== false).length;
+    const bewaarReserve = doc => {
+      if (!ingevuld(doc.formData)) return;
+      const kopie = JSON.parse(JSON.stringify(doc.formData));
+      const lijst = Array.isArray(doc.meetBackups) ? doc.meetBackups : [];
+      if (lijst[0] && JSON.stringify(lijst[0].formData) === JSON.stringify(kopie)) return; // al bewaard
+      doc.meetBackups = [{ at: Date.now(), formData: kopie }, ...lijst].slice(0, 3);
+    };
     clearButton.addEventListener("click", () => {
-      if (!window.confirm("Alle ingevulde waarden en vinkjes uit deze meetlijst verwijderen? Controleer eerst of je alles hebt overgenomen.")) return;
-      const previous = active().formData;
-      active().formData = {};
+      if (!window.confirm("Meetlijst leegmaken? De huidige meting gaat eerst naar 'Vorige metingen', daar kun je hem terugzetten.")) return;
+      const doc = active();
+      const previous = doc.formData, previousBackups = doc.meetBackups;
+      bewaarReserve(doc);
+      doc.formData = {};
       if (!persist()) {
-        active().formData = previous;
+        doc.formData = previous;
+        doc.meetBackups = previousBackups;
         report(new Error("Meetlijst niet leeggemaakt: lokale opslag mislukt."));
         return;
       }
       renderMeasurementForm();
+      notify("Meetlijst leeg. De vorige meting staat onder ↩ Vorige metingen.");
     });
-    sheet.append(title, help, clearButton);
+    const reserves = Array.isArray(active().meetBackups) ? active().meetBackups : [];
+    const vorige = document.createElement("details");
+    vorige.className = "meet-vorige";
+    vorige.append(Object.assign(document.createElement("summary"), { textContent: `↩ Vorige metingen (${reserves.length})` }));
+    if (!reserves.length) vorige.append(Object.assign(document.createElement("p"), { className: "measurement-help", textContent: "Nog niets bewaard. Elke keer dat je de meetlijst leegmaakt, komt de meting hier (de laatste 3)." }));
+    reserves.forEach((reserve, index) => {
+      const rij = document.createElement("div");
+      rij.className = "meet-vorige-rij";
+      const wanneer = new Date(reserve.at).toLocaleString("nl-NL", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      const datum = reserve.formData["visit.date"] ? ` · meting van ${new Date(reserve.formData["visit.date"] + "T12:00").toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}` : "";
+      rij.append(Object.assign(document.createElement("span"), { textContent: `Leeggemaakt ${wanneer}${datum} · ${ingevuld(reserve.formData)} ${ingevuld(reserve.formData) === 1 ? "veld" : "velden"}` }));
+      const terug = Object.assign(document.createElement("button"), { type: "button", textContent: "Terugzetten" });
+      terug.addEventListener("click", () => {
+        const doc = active();
+        if (ingevuld(doc.formData) && !window.confirm("De lijst is nu niet leeg. Die gaat eerst naar Vorige metingen. Doorgaan?")) return;
+        const kopie = JSON.parse(JSON.stringify(doc.meetBackups[index].formData));
+        const previous = doc.formData, previousBackups = doc.meetBackups;
+        bewaarReserve(doc);
+        doc.formData = kopie;
+        if (!persist()) { doc.formData = previous; doc.meetBackups = previousBackups; report(new Error("Terugzetten mislukt: lokale opslag mislukt.")); return; }
+        renderMeasurementForm();
+        notify("Meting teruggezet.");
+      });
+      rij.append(terug);
+      vorige.append(rij);
+    });
+    sheet.append(title, help, clearButton, vorige);
     if (active().formType === "dwat-akf") renderDwatAkf(sheet);
     else renderLws(sheet);
     container.append(sheet);
