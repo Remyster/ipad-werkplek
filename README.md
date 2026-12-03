@@ -998,3 +998,10 @@ zijn nog niet geverifieerd.
   en eventueel een tijd. Dat gaat als `deadline` en `begin_tijd` in de WerkHub-taak. In welke agenda
   iets komt bepaal je zelf; de werk-Outlook is dicht. Heeft een taak al een dag, dan heet de knop
   **📅 Verzet**.
+
+## Versie 33
+- **DWAT/AKF-meetlijst: SDI/MFI (BKKT Tester).** Een ingeklapt stappenplan uit de handleiding
+  QA-M-009 rev 0.2: voorbereiden, meten, afronden, wat te doen als hij afbreekt, en eens per maand
+  reinigen met middel. Daaronder velden voor monsterpunt, starttijd, SDI 5/10/15, MFI, SDI+, SDIv en
+  watertemperatuur (cijfertoetsenbord), plus vinkjes voor USB, spoelfilter, reinigen en afgebroken.
+  De velden gaan mee in de cloud en in de 3 reserves bij Meetlijst leegmaken.

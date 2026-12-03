@@ -1057,11 +1057,93 @@
         ["INF waterdebietmeter", measurementCell("meter.inf.date"), measurementCell("meter.inf.time"), measurementCell("meter.inf.value")],
         ["EFF waterdebietmeter", measurementCell("meter.eff.date"), measurementCell("meter.eff.time"), measurementCell("meter.eff.value")]
       ]));
+    container.append(heading("SDI / MFI (BKKT Tester)"), sdiStappenplan(),
+      table(["Wat", "Waarde"], [
+        ["Monsterpunt", measurementCell("sdi.punt")],
+        ["Tijdstip start", measurementCell("sdi.start")],
+        ["SDI 5 (%/min)", measurementCell("measure.sdi.sdi5")],
+        ["SDI 10 (%/min)", measurementCell("measure.sdi.sdi10")],
+        ["SDI 15 (%/min)", measurementCell("measure.sdi.sdi15")],
+        ["MFI (s/L²)", measurementCell("measure.sdi.mfi")],
+        ["SDI+", measurementCell("measure.sdi.sdiplus")],
+        ["SDIv", measurementCell("measure.sdi.sdiv")],
+        ["Watertemperatuur (C)", measurementCell("measure.sdi.temp")]
+      ]));
+    const sdiCheck = document.createElement("div");
+    sdiCheck.className = "check-row";
+    sdiCheck.append(checkbox("sdi.usb", "Opgeslagen op USB (SAVE)"), checkbox("sdi.spoelfilter", "Spoelfilter teruggezet"),
+      checkbox("sdi.gereinigd", "Gereinigd zonder middel"), checkbox("sdi.afgebroken", "Meting afgebroken (zie aantekeningen)"));
+    container.append(sdiCheck);
     const notes = document.createElement("textarea");
     notes.dataset.measureField = "notes";
     notes.value = String(fieldValue("notes"));
     notes.placeholder = "Aantekeningen";
     container.append(heading("Aantekeningen"), notes);
+  }
+
+  // Stappenplan uit de handleiding QA-M-009 rev 0.2 (BKKT B.V., april 2025), ingeklapt zodat de meetlijst kort blijft.
+  function sdiStappenplan() {
+    const box = document.createElement("details");
+    box.className = "sdi-uitleg";
+    const summary = document.createElement("summary");
+    summary.textContent = "🧪 Stappenplan SDI/MFI-meting (tik om te openen)";
+    box.append(summary);
+    const blok = (titel, stappen, soort = "ol") => {
+      box.append(heading(titel));
+      const lijst = document.createElement(soort);
+      for (const stap of stappen) lijst.append(Object.assign(document.createElement("li"), { textContent: stap }));
+      box.append(lijst);
+    };
+    const pas = document.createElement("p");
+    pas.className = "sdi-let";
+    pas.textContent = "⚠️ Nooit een slang onder druk op IN aansluiten: de pomp zuigt zelf (max. 3 m hoogteverschil). Onder druk = pomp kapot.";
+    box.append(pas);
+    blok("Voorbereiden", [
+      "Accu: kijk linksboven op het scherm. Rood = eerst laden (2 à 4 uur). Niet meten terwijl hij laadt, en laden nooit onbeheerd.",
+      "Zekering zit erin? (houder achterop: indrukken en draaien tot hij vastzit; bij opslag ligt hij in de deur.)",
+      "Monstervat (jerrycan): slang door de dop, zuigfilter minstens 1,5 cm boven de bodem, ontluchtingsgaatje in de dop open.",
+      "Apparaat op een vlakke, droge plek zetten.",
+      "Aan-knop kort indrukken. Opstarten duurt ongeveer 15 seconden.",
+      "Slang (6 mm) van het monstervat in IN drukken tot hij klikt.",
+      "Slang (6 mm) op OUT naar de afvoer of een emmer. Uitlaat mag niet dichtzitten of geknikt zijn.",
+      "Nieuw membraanfilter (0,45 µm, elke meting een nieuwe): onderste deel van de houder naar je toe trekken, filter erin zonder te drukken, loslaten.",
+      "Check dat het slangetje tussen filter en push-in erop zit, anders lekt het."
+    ]);
+    blok("Meten", [
+      "Tik START. Lees de waarschuwing (slangen goed, uitlaat vrij) en tik nog een keer START.",
+      "Eerst 30 seconden ontluchten (Deaeration), daarna meet hij zelf. Totaal ongeveer 20 minuten. Niet aankomen; ABORT stopt de meting.",
+      "Blauw = flow, groen = druk (hij houdt 2,07 bar vast), rood = totaal volume.",
+      "Wacht tot de meting klaar is. Dan zie je SDI 5, SDI 10, SDI 15, MFI, SDI+ en SDIv: neem ze over in de tabel hieronder.",
+      "SAVE = naar de USB-stick (FAT32). BACK = terug naar het menu. HISTORY laat de laatste meting nog eens zien."
+    ]);
+    blok("Afronden", [
+      "Gebruikt membraanfilter eruit en weggooien.",
+      "Vuil water gemeten? MAINTENANCE → CLEAN WITHOUT AGENT: schoon water op IN, spoelfilter (rode rand) in de houder, START. Duurt 5 minuten.",
+      "Spoelfilter in de houder laten zitten als je klaar bent.",
+      "SHUTDOWN (duurt ongeveer 15 seconden).",
+      "Een week of langer niet gebruiken? Zekering eruit, anders loopt de accu leeg. Of aan de lader laten."
+    ]);
+    blok("Breekt de meting af?", [
+      "\"Flow is out of range\": minder dan 0,25 mL/s, 10 seconden lang. Vat leeg, zuigfilter boven water, slang los of geknikt?",
+      "\"Pressure is out of range\": druk 10 seconden buiten 2,00 à 2,14 bar. Lucht in de slang of filter niet goed in de houder?",
+      "Hij geeft dan de laatste geldige waarden: vink \"Meting afgebroken\" aan en zet de reden bij de aantekeningen.",
+      "Reageert niet: aan-knop 15 seconden ingedrukt houden (reset). Gaat helemaal niet aan: zekering checken (5×20 mm, 5 A traag).",
+      "Helpdesk BKKT: info@bkkt.nl, ma t/m vr 8:30 à 17:00."
+    ], "ul");
+    blok("Eens per maand: reinigen met middel", [
+      "Klaarzetten: reinigingsmiddel (huishoudbleek 5% in drinkwater) en een vat van 5 L schoon water.",
+      "Schoon water op IN, zuigfilter los en apart schoonmaken, OUT naar een afvoer die chemisch afval mag hebben.",
+      "Spoelfilter in de houder.",
+      "MAINTENANCE → CLEAN WITH AGENT → START. Eerst spoelt hij 5 minuten.",
+      "Scherm vraagt om het middel: middel op IN, CONTINUE. Hij reinigt 5 minuten.",
+      "Scherm vraagt om schoon water: schoon water op IN, CONTINUE. Hij naspoelt 5 minuten.",
+      "Klaar (meer dan 15 minuten totaal): BACK, daarna SHUTDOWN. Afvalwater kan chemisch afval zijn."
+    ]);
+    const bron = document.createElement("p");
+    bron.className = "sdi-bron";
+    bron.textContent = "Bron: BKKT Instruction manual SDI/MFI, QA-M-009 rev 0.2 (april 2025). Meetbereik met 5% nauwkeurigheid: SDI 0,5 à 5, MFI 0,1 à 8 s/L².";
+    box.append(bron);
+    return box;
   }
 
   function renderLws(container) {
