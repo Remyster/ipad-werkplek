@@ -592,3 +592,14 @@ li:has(> .prio-fixed) { flex-wrap: wrap; }
 .dag-timer button { min-height: 44px; padding: 6px 14px; border-radius: 12px; border: 1px solid rgb(255 255 255 / 35%); background: rgb(255 255 255 / 12%); color: #fff; font-weight: 600; }
 .dag-timer .dag-hoofd, .dag-timer-vraag button:first-of-type { background: #f4c96b; color: #1d2b28; border-color: #f4c96b; }
 .prio-dag { min-height: 30px !important; min-width: 34px; padding: 2px 6px !important; font-size: .9rem !important; background: transparent !important; border-color: rgb(255 255 255 / 25%) !important; }
+
+/* 🛒 Werk kopen (koop.js) */
+.koop-card > summary { cursor: pointer; list-style: none; }
+.koop-card > summary::-webkit-details-marker { display: none; }
+.koop-aantal { min-width: 1.6em; padding: 0 7px; border-radius: 999px; background: #e3f0ec; color: #24584b; font-weight: 700; font-size: .85rem; text-align: center; }
+.koop-aantal:empty { display: none; }
+.koop-lijst { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
+.koop-lijst li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #f4f8f7; }
+.koop-lijst li span { flex: 1; overflow-wrap: anywhere; }
+.koop-lijst li button { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #b9d3cb; background: #fff; color: #24584b; font-weight: 600; }
+.koop-lijst .koop-leeg { color: #6a7f79; background: none; }

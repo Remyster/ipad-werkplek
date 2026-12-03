@@ -28,6 +28,7 @@
   <script src="./nu.js" defer></script>
   <script src="./ontleed.js" defer></script>
   <script src="./dag.js" defer></script>
+  <script src="./koop.js" defer></script>
   <script src="./woord.js" defer></script>
   <script src="./werkbeschrijvingen.js" defer></script>
   <script src="./kluis.js" defer></script>
@@ -98,6 +99,15 @@
         </form>
         <p id="dag-status" class="dag-status" role="status"></p>
       </article>
+      <details id="koop-card" class="dag-card koop-card">
+        <summary class="dag-head"><span class="eyebrow">🛒 WERK KOPEN</span><span id="koop-aantal" class="koop-aantal"></span></summary>
+        <ul id="koop-lijst" class="koop-lijst"></ul>
+        <form id="koop-form" class="dag-form">
+          <input id="koop-tekst" type="text" maxlength="200" placeholder="Wat moet er gekocht of besteld worden?" autocomplete="off">
+          <button type="submit" class="dag-hoofd">＋ Erbij</button>
+        </form>
+        <p id="koop-status" class="dag-status" role="status"></p>
+      </details>
       <div class="cards">
         <article>
           <h3>Werk en priveagenda</h3>

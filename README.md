@@ -986,3 +986,8 @@ zijn nog niet geverifieerd.
 ## Versie 30
 
 - **🕒 Mijn dag** op Vandaag, onder Wat nu: zet kleine klusjes in je dag met hoe lang ze duren (5/10/15/25/45 min), of tik **🕒** bij een taak in Wat nu om een grote taak erbij te zetten (25 min). Bij elk klusje **▶ Start**: grote timer met **⏸ Pauze**, **+5 min**, **✓ Klaar** en **■ Stop**. Is de tijd om, dan trilt hij, piept hij, geeft hij een melding en vraagt hij "Klaar, of nog even?". Een WerkHub-taak afvinken vraagt of hij ook in WerkHub op klaar mag. Klusjes die niet af kwamen schuiven de volgende dag mee. Opslag in `werkplek_dag` (zie WERKPLEK-DAG-MIGRATIE.sql), dus op al je apparaten hetzelfde; de lopende timer is per apparaat en loopt door als je de app sluit.
+
+## Versie 31
+- **🛒 Werk kopen** onder Mijn dag: dezelfde kooplijst als in WerkHub (`work_items`, categorie `kopen`).
+  Zeg je op het horloge of in NotitieHub "kopen werk …", dan staat het hier. ✓ Gekocht zet
+  `gesorteerd = true`, net als WerkHub; er wordt niks gewist en Ongedaan zet hem terug.
