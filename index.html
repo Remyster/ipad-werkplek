@@ -29,6 +29,7 @@
   <script src="./ontleed.js" defer></script>
   <script src="./dag.js" defer></script>
   <script src="./koop.js" defer></script>
+  <script src="./plan.js" defer></script>
   <script src="./woord.js" defer></script>
   <script src="./werkbeschrijvingen.js" defer></script>
   <script src="./kluis.js" defer></script>
@@ -503,6 +504,19 @@
     <p id="lmra-dialog-saved" class="lmra-saved" role="status"></p>
     <div class="lmra-dialog-actions"><button id="lmra-dialog-alles" type="button" title="Zet alle open vragen op Ja. Klopt er één niet, tik dan op Nee.">Rest op Ja</button><button id="lmra-dialog-new" type="button">+ Nieuwe</button><button id="lmra-dialog-full" type="button">Volledig formulier</button></div>
     <div id="lmra-dialog-archive" class="safety-archive"></div>
+  </dialog>
+  <dialog id="plan-dialog" class="choice-dialog plan-dialog" aria-labelledby="plan-head">
+    <div class="choice-head"><h2 id="plan-head">📅 Inplannen</h2><button id="plan-sluit" type="button" aria-label="Sluiten">✕</button></div>
+    <p id="plan-taak" class="plan-taak"></p>
+    <label for="plan-datum">Welke dag?</label>
+    <div id="plan-dagen" class="plan-chips"></div>
+    <input id="plan-datum" type="date">
+    <label for="plan-tijd">Hoe laat? <small>(mag leeg)</small></label>
+    <div id="plan-tijden" class="plan-chips"><button type="button" data-tijd="">Geen tijd</button><button type="button" data-tijd="07:30">07:30</button><button type="button" data-tijd="09:00">09:00</button><button type="button" data-tijd="11:00">11:00</button><button type="button" data-tijd="13:00">13:00</button><button type="button" data-tijd="15:00">15:00</button></div>
+    <input id="plan-tijd" type="time" step="300">
+    <p id="plan-samen" class="plan-samen"></p>
+    <p id="plan-fout" class="plan-fout" role="alert"></p>
+    <button id="plan-opslaan" type="button" class="choice-main plan-opslaan">✓ Inplannen</button>
   </dialog>
   <dialog id="choice-dialog" class="choice-dialog" aria-labelledby="choice-title">
     <div class="choice-head"><h2 id="choice-title"></h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Annuleren">✕</button></div>

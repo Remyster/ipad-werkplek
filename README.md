@@ -991,3 +991,10 @@ zijn nog niet geverifieerd.
 - **🛒 Werk kopen** onder Mijn dag: dezelfde kooplijst als in WerkHub (`work_items`, categorie `kopen`).
   Zeg je op het horloge of in NotitieHub "kopen werk …", dan staat het hier. ✓ Gekocht zet
   `gesorteerd = true`, net als WerkHub; er wordt niks gewist en Ongedaan zet hem terug.
+
+## Versie 32
+- **📅 Plan** bij Gepland (op Vandaag en in Week) opent nu een eigen inplanscherm in de Werkplek in
+  plaats van Google Agenda: dag kiezen (Vandaag / Morgen / Overmorgen / Volgende week of de kalender)
+  en eventueel een tijd. Dat gaat als `deadline` en `begin_tijd` in de WerkHub-taak. In welke agenda
+  iets komt bepaal je zelf; de werk-Outlook is dicht. Heeft een taak al een dag, dan heet de knop
+  **📅 Verzet**.

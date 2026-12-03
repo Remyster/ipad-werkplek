@@ -603,3 +603,18 @@ li:has(> .prio-fixed) { flex-wrap: wrap; }
 .koop-lijst li span { flex: 1; overflow-wrap: anywhere; }
 .koop-lijst li button { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #b9d3cb; background: #fff; color: #24584b; font-weight: 600; }
 .koop-lijst .koop-leeg { color: #6a7f79; background: none; }
+
+/* 📅 Inplannen (plan.js) */
+.plan-dialog label { display: block; margin: 12px 0 6px; font-weight: 600; }
+.plan-dialog label small { font-weight: 400; color: #6a7f79; }
+.plan-taak { margin: 4px 0 0; font-size: 1.05rem; font-weight: 600; }
+.plan-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.plan-chips button { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #b9d3cb; background: #fff; color: #24584b; font-weight: 600; }
+.plan-chips button[aria-pressed="true"] { background: #24584b; color: #fff; }
+.plan-dialog input[type="date"], .plan-dialog input[type="time"] { min-height: 48px; font-size: 1.05rem; padding: 0 12px; border-radius: 12px; border: 1px solid #b9d3cb; }
+.plan-samen { margin: 12px 0 4px; color: #24584b; font-weight: 600; }
+.plan-fout { margin: 0; color: #b23b2c; }
+.plan-fout:empty { display: none; }
+.plan-opslaan { width: 100%; min-height: 52px; margin-top: 8px; }
+.plan-opslaan:disabled { opacity: .5; }
+button.prio-plan { border: 0; cursor: pointer; font: inherit; }

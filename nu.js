@@ -118,14 +118,6 @@
     return new Date(deadline + "T12:00:00").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
   }
 
-  function calendarLink(task) {
-    const url = new URL("https://calendar.google.com/calendar/render");
-    url.searchParams.set("action", "TEMPLATE");
-    url.searchParams.set("text", task.titel);
-    url.searchParams.set("details", "Ingepland vanuit de Werkplek (WerkHub-taak).");
-    url.searchParams.set("ctz", "Europe/Amsterdam");
-    return url.href;
-  }
 
   function row(task) {
     const li = document.createElement("li");
@@ -148,7 +140,9 @@
       li.append(actions);
     }
     if (bucket(task) === "belangrijk") {
-      li.append(Object.assign(document.createElement("a"), { className: "prio-plan", href: calendarLink(task), target: "_blank", rel: "noopener noreferrer", textContent: "📅 Plan" }));
+      const plan = Object.assign(document.createElement("button"), { type: "button", className: "prio-plan", textContent: task.deadline ? "📅 Verzet" : "📅 Plan", title: "Dag en tijd kiezen" });
+      plan.addEventListener("click", () => window.WorkplacePlan?.open(task, message => { say(message); load(); }));
+      li.append(plan);
     }
     return li;
   }

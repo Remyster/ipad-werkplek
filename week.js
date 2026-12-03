@@ -38,14 +38,6 @@
   const time = date => date.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
   let loadedAt = 0;
 
-  function calendarLink(task) {
-    const url = new URL("https://calendar.google.com/calendar/render");
-    url.searchParams.set("action", "TEMPLATE");
-    url.searchParams.set("text", task.titel);
-    url.searchParams.set("details", "Ingepland vanuit de Werkplek (WerkHub-taak).");
-    url.searchParams.set("ctz", "Europe/Amsterdam");
-    return url.href;
-  }
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -86,8 +78,9 @@
     $("week-ongepland").replaceChildren(...ongepland.map(task => {
       const li = el("li");
       li.append(el("span", "", task.titel));
-      const plan = el("a", "prio-plan", "📅 Plan");
-      Object.assign(plan, { href: calendarLink(task), target: "_blank", rel: "noopener noreferrer" });
+      const plan = el("button", "prio-plan", "📅 Plan");
+      plan.type = "button";
+      plan.addEventListener("click", () => window.WorkplacePlan?.open(task, message => { status.textContent = message; loadedAt = 0; load(); window.WorkplaceNu?.load?.(); }));
       li.append(plan);
       return li;
     }));
