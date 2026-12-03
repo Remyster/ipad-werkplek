@@ -1,0 +1,216 @@
+(function () {
+  "use strict";
+  // 🕒 Mijn dag: een lijstje voor vandaag met kleine klusjes (en grote taken uit Wat nu),
+  // elk met een timer. ▶ Start → grote klok, ⏸, +5, ✓ Klaar. Tijd op = trillen + piep + vraag.
+  // Opslag: tabel werkplek_dag (één rij per datum, items als JSON), plus een kopie op dit apparaat
+  // zodat het ook zonder internet werkt. De lopende timer staat per apparaat (localStorage).
+  const $ = id => document.getElementById(id);
+  const card = $("dag-card");
+  if (!card) return;
+  const H = () => window.WorkplaceWerkhub;
+  const LOKAAL = "remy-ipad-dag-v1";
+  const TIMER = "remy-ipad-dag-timer-v1";
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const vandaag = () => iso(new Date());
+  const nieuwId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
+  const say = text => { $("dag-status").textContent = text; };
+
+  let dag = { datum: vandaag(), items: [] };
+  let timer = null;      // { id, eindAt, rest (ms, bij pauze), totaal }
+  let tik = null, piepGedaan = false;
+
+  // ---------- opslag ----------
+  const leesLokaal = () => { try { return JSON.parse(localStorage.getItem(LOKAAL) || "null"); } catch (e) { return null; } };
+  const schrijfLokaal = () => { try { localStorage.setItem(LOKAAL, JSON.stringify(dag)); } catch (e) { /* vol: cloud heeft hem */ } };
+  const leesTimer = () => { try { return JSON.parse(localStorage.getItem(TIMER) || "null"); } catch (e) { return null; } };
+  const schrijfTimer = () => { try { timer ? localStorage.setItem(TIMER, JSON.stringify(timer)) : localStorage.removeItem(TIMER); } catch (e) { /* */ } };
+
+  let bewaarTimer = null;
+  function bewaar() {
+    dag.bijgewerkt = Date.now();
+    schrijfLokaal();
+    clearTimeout(bewaarTimer);
+    bewaarTimer = setTimeout(async () => {
+      try {
+        await H().call("werkplek_dag?on_conflict=datum", { method: "POST",
+          headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify([{ datum: dag.datum, items: dag.items, updated_at: new Date().toISOString() }]) });
+        say("");
+      } catch (error) { say("Bewaard op dit apparaat; cloud lukte nog niet."); }
+    }, 600);
+  }
+
+  async function laad() {
+    const lokaal = leesLokaal();
+    dag = lokaal && lokaal.datum === vandaag() ? lokaal : { datum: vandaag(), items: [] };
+    // Klusjes die gisteren niet af kwamen, schuiven mee naar vandaag (grote taken staan toch in Wat nu).
+    if (lokaal && lokaal.datum !== vandaag()) {
+      const open = (lokaal.items || []).filter(item => !item.klaar && !item.taskId).map(item => ({ ...item, vanGisteren: true }));
+      dag.items = open;
+    }
+    render();
+    try {
+      const rows = await H().call(`werkplek_dag?datum=eq.${vandaag()}&select=items,updated_at`);
+      if (Array.isArray(rows) && rows[0]) {
+        const cloudTijd = new Date(rows[0].updated_at).getTime();
+        if (!dag.bijgewerkt || cloudTijd > dag.bijgewerkt) { dag = { datum: vandaag(), items: rows[0].items || [], bijgewerkt: cloudTijd }; schrijfLokaal(); render(); }
+      } else if (dag.items.length) bewaar();
+    } catch (error) { /* niet ingelogd of offline: lokale lijst blijft */ }
+  }
+
+  // ---------- lijst ----------
+  function voegToe(titel, min, taskId = null) {
+    titel = String(titel || "").trim().slice(0, 200);
+    if (!titel) { say("Wat ga je doen? Typ het eerst."); $("dag-titel").focus(); return; }
+    if (taskId && dag.items.some(item => item.taskId === taskId && !item.klaar)) { say("Die staat al in je dag."); return; }
+    dag.items.push({ id: nieuwId(), titel, min: Number(min) || 15, taskId, klaar: false });
+    bewaar();
+    render();
+    say(`＋ ${titel} (${Number(min) || 15} min)`);
+  }
+
+  function render() {
+    const lijst = $("dag-lijst");
+    const open = dag.items.filter(item => !item.klaar), klaar = dag.items.filter(item => item.klaar);
+    const minuten = open.reduce((som, item) => som + (Number(item.min) || 0), 0);
+    $("dag-samen").textContent = open.length ? `${open.length} te doen · ±${minuten >= 60 ? `${Math.floor(minuten / 60)} u ${minuten % 60} min` : `${minuten} min`}${klaar.length ? ` · ${klaar.length} klaar` : ""}` : (klaar.length ? `Alles af! ${klaar.length} gedaan 🎉` : "");
+    if (!dag.items.length) {
+      lijst.replaceChildren(Object.assign(document.createElement("li"), { className: "dag-leeg", textContent: "Nog leeg. Zet hieronder een klein klusje erin, of tik 🕒 bij een taak in Wat nu." }));
+    } else {
+      lijst.replaceChildren(...[...open, ...klaar].map(item => {
+        const li = document.createElement("li");
+        li.className = "dag-item" + (item.klaar ? " klaar" : "") + (timer && timer.id === item.id ? " loopt" : "");
+        const vink = Object.assign(document.createElement("button"), { type: "button", className: "dag-vink", title: item.klaar ? "Toch niet klaar" : "Klaar", ariaLabel: `Klaar: ${item.titel}`, textContent: item.klaar ? "✓" : "" });
+        vink.addEventListener("click", () => item.klaar ? heropen(item) : afvinken(item));
+        const tekst = Object.assign(document.createElement("span"), { className: "dag-tekst", textContent: item.titel });
+        tekst.append(Object.assign(document.createElement("small"), { textContent: `${item.min} min${item.taskId ? " · WerkHub" : ""}${item.vanGisteren ? " · van gisteren" : ""}` }));
+        li.append(vink, tekst);
+        if (!item.klaar) {
+          const start = Object.assign(document.createElement("button"), { type: "button", className: "dag-start", textContent: timer && timer.id === item.id ? "⏱" : "▶ Start", title: "Timer starten" });
+          start.addEventListener("click", () => startTimer(item));
+          li.append(start);
+        }
+        const omhoog = Object.assign(document.createElement("button"), { type: "button", className: "dag-mini", textContent: "▲", title: "Eerder" });
+        omhoog.addEventListener("click", () => schuif(item, -1));
+        const weg = Object.assign(document.createElement("button"), { type: "button", className: "dag-mini", textContent: "✕", title: "Weg uit je dag" });
+        weg.addEventListener("click", () => verwijder(item));
+        li.append(omhoog, weg);
+        return li;
+      }));
+    }
+    renderTimer();
+  }
+
+  function schuif(item, richting) {
+    const i = dag.items.indexOf(item), j = i + richting;
+    if (j < 0 || j >= dag.items.length) return;
+    [dag.items[i], dag.items[j]] = [dag.items[j], dag.items[i]];
+    bewaar(); render();
+  }
+  function verwijder(item) {
+    const index = dag.items.indexOf(item);
+    dag.items.splice(index, 1);
+    if (timer && timer.id === item.id) stopTimer();
+    bewaar(); render();
+    window.WorkplaceWriting?.notify?.(`Weg uit je dag: ${item.titel}`, "Ongedaan", () => { dag.items.splice(index, 0, item); bewaar(); render(); });
+  }
+  async function afvinken(item) {
+    item.klaar = true;
+    item.klaarOp = Date.now();
+    if (timer && timer.id === item.id) stopTimer();
+    bewaar(); render();
+    say(`✓ ${item.titel}. Lekker bezig.`);
+    if (item.taskId && window.confirm(`"${item.titel}" ook in WerkHub op klaar zetten?`)) {
+      try { await H().setTaskStatus(item.taskId, "klaar"); window.WorkplaceNu?.load(); }
+      catch (error) { say(`WerkHub afvinken mislukt: ${error.message || error}`); }
+    }
+  }
+  function heropen(item) { item.klaar = false; delete item.klaarOp; bewaar(); render(); }
+
+  // ---------- timer ----------
+  const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  const restVan = () => !timer ? 0 : timer.rest != null ? timer.rest : timer.eindAt - Date.now();
+
+  function startTimer(item) {
+    if (timer && timer.id !== item.id && !window.confirm("Er loopt al een timer. Overstappen?")) return;
+    if (!timer || timer.id !== item.id) timer = { id: item.id, eindAt: Date.now() + item.min * 60000, rest: null, totaal: item.min * 60000 };
+    piepGedaan = false;
+    schrijfTimer();
+    vraagMeldingen();
+    render();
+    $("dag-timer").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  function pauze() {
+    if (!timer) return;
+    if (timer.rest == null) timer.rest = Math.max(0, timer.eindAt - Date.now());
+    else { timer.eindAt = Date.now() + timer.rest; timer.rest = null; }
+    schrijfTimer(); renderTimer();
+  }
+  function plus(min) {
+    if (!timer) return;
+    if (timer.rest != null) timer.rest += min * 60000;
+    else timer.eindAt = Math.max(timer.eindAt, Date.now()) + min * 60000;
+    timer.totaal += min * 60000;
+    piepGedaan = false;
+    const item = dag.items.find(i => i.id === timer.id);
+    if (item) { item.min = Math.round(timer.totaal / 60000); bewaar(); }
+    schrijfTimer(); render();
+  }
+  function stopTimer() { timer = null; schrijfTimer(); document.title = "Werkplek"; renderTimer(); }
+
+  function renderTimer() {
+    const vak = $("dag-timer");
+    const item = timer && dag.items.find(i => i.id === timer.id);
+    if (!timer || !item) { vak.hidden = true; if (timer && !item) stopTimer(); clearInterval(tik); tik = null; return; }
+    vak.hidden = false;
+    $("dag-timer-titel").textContent = item.titel;
+    const rest = restVan();
+    $("dag-timer-klok").textContent = rest > 0 ? fmt(rest) : "0:00";
+    $("dag-timer-balk").style.width = `${Math.min(100, Math.max(0, 100 - (rest / timer.totaal) * 100))}%`;
+    $("dag-pauze").textContent = timer.rest != null ? "▶ Verder" : "⏸ Pauze";
+    vak.classList.toggle("op", rest <= 0);
+    $("dag-timer-vraag").hidden = rest > 0;
+    document.title = rest > 0 ? `${fmt(rest)} · ${item.titel}` : `⏰ ${item.titel}`;
+    if (rest <= 0 && !piepGedaan) { piepGedaan = true; signaal(item); }
+    if (!tik) tik = setInterval(renderTimer, 1000);
+  }
+
+  function signaal(item) {
+    try { navigator.vibrate?.([300, 150, 300, 150, 600]); } catch (e) { /* */ }
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.35, 0.7].forEach(t => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.value = 0.15;
+        o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.2); });
+    } catch (e) { /* geen geluid */ }
+    try { if (window.Notification && Notification.permission === "granted") new Notification("⏰ Tijd om", { body: `${item.titel}: klaar, of nog 5 minuten?` }); } catch (e) { /* */ }
+  }
+  function vraagMeldingen() { try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (e) { /* */ } }
+
+  // ---------- grote taak uit Wat nu ----------
+  function decorate(li, task) {
+    const knop = Object.assign(document.createElement("button"), { type: "button", className: "prio-dag", textContent: "🕒", title: "In mijn dag zetten (met timer)" });
+    knop.addEventListener("click", () => { voegToe(task.titel, 25, task.id); card.scrollIntoView({ behavior: "smooth", block: "nearest" }); });
+    li.append(knop);
+  }
+
+  // ---------- bedrading ----------
+  let gekozenMin = 15;
+  $("dag-duur").addEventListener("click", event => {
+    const knop = event.target.closest("button[data-min]");
+    if (!knop) return;
+    gekozenMin = Number(knop.dataset.min);
+    $("dag-duur").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === knop)));
+  });
+  $("dag-form").addEventListener("submit", event => { event.preventDefault(); voegToe($("dag-titel").value, gekozenMin); $("dag-titel").value = ""; });
+  $("dag-pauze").addEventListener("click", pauze);
+  $("dag-plus").addEventListener("click", () => plus(5));
+  $("dag-nog5").addEventListener("click", () => plus(5));
+  $("dag-klaar").addEventListener("click", () => { const item = timer && dag.items.find(i => i.id === timer.id); if (item) afvinken(item); });
+  $("dag-klaar2").addEventListener("click", () => { const item = timer && dag.items.find(i => i.id === timer.id); if (item) afvinken(item); });
+  $("dag-stop").addEventListener("click", stopTimer);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { if (dag.datum !== vandaag()) laad(); renderTimer(); } });
+
+  timer = leesTimer();
+  setTimeout(laad, 200);
+  window.WorkplaceDag = { decorate, laad, voegToe };
+})();

@@ -556,3 +556,39 @@ li:has(> .prio-fixed) { flex-wrap: wrap; }
 .meet-vorige { margin: 8px 0 4px; }
 .meet-vorige summary { cursor: pointer; font-weight: 700; color: #245b87; padding: 6px 0; }
 .meet-vorige-rij { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; padding: 6px 8px; margin: 4px 0; border: 1px solid #c9d2d8; border-radius: 8px; background: #f7faf8; }
+
+/* 🕒 Mijn dag */
+.dag-card { margin: 0 0 18px; padding: 16px 18px; border-radius: 18px; background: #fff; border: 1px solid #d5e2de; box-shadow: 0 6px 18px rgb(23 60 57 / 8%); }
+.dag-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+#dag-samen { color: #4a5d58; font-size: .9rem; }
+.dag-lijst { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
+.dag-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: #f3f7f5; }
+.dag-item.loopt { background: #fff4d6; box-shadow: inset 4px 0 0 #e0a800; }
+.dag-item.klaar .dag-tekst { text-decoration: line-through; color: #8a9a95; }
+.dag-tekst { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dag-tekst small { display: block; color: #5d736d; font-size: .78rem; }
+.dag-vink { width: 32px; height: 32px; min-height: 32px; flex: 0 0 32px; padding: 0; border-radius: 9px; border: 2px solid #2d6a5f; background: #fff; color: #2d6a5f; font-weight: 700; }
+.dag-start { min-height: 36px; padding: 4px 12px; border-radius: 10px; background: #173c39; color: #fff; border: 0; font-weight: 700; }
+.dag-mini { min-height: 32px; min-width: 32px; padding: 2px 6px; border-radius: 8px; background: transparent; border: 1px solid #c8d3ce; color: #4a5d58; }
+.dag-leeg { color: #5d736d; font-size: .9rem; padding: 4px 0; }
+.dag-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dag-form input { flex: 1 1 220px; min-height: 42px; padding: 8px 10px; border-radius: 10px; border: 1px solid #b4c4b9; }
+.dag-duur { display: flex; gap: 4px; align-items: center; }
+.dag-duur button { min-height: 38px; min-width: 40px; padding: 2px 8px; border-radius: 999px; border: 1px solid #c8d3ce; background: #fff; }
+.dag-duur button[aria-pressed="true"] { background: #173c39; color: #fff; border-color: #173c39; }
+.dag-duur span { color: #5d736d; font-size: .85rem; }
+.dag-hoofd { min-height: 42px; padding: 6px 16px; border-radius: 10px; background: #f4c96b; border: 0; font-weight: 700; color: #1d2b28; }
+.dag-status { margin: 6px 0 0; color: #3c6e5f; font-size: .88rem; }
+.dag-status:empty { display: none; }
+.dag-timer { margin: 10px 0; padding: 14px; border-radius: 16px; background: linear-gradient(135deg, #173c39, #24564f); color: #f4f8f2; text-align: center; }
+.dag-timer.op { background: linear-gradient(135deg, #8a3b12, #c25a1c); animation: dagPuls 1.2s ease-in-out infinite; }
+@keyframes dagPuls { 50% { filter: brightness(1.15); } }
+@media (prefers-reduced-motion: reduce) { .dag-timer.op { animation: none; } }
+.dag-timer-titel { display: block; font-weight: 700; font-size: 1.05rem; }
+.dag-timer-klok { display: block; font-size: clamp(3rem, 12vw, 5rem); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 4px 0; }
+.dag-balk { height: 8px; border-radius: 99px; background: rgb(255 255 255 / 18%); overflow: hidden; margin: 0 0 10px; }
+.dag-balk span { display: block; height: 100%; width: 0; background: #f4c96b; transition: width 1s linear; }
+.dag-timer-knoppen, .dag-timer-vraag { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.dag-timer button { min-height: 44px; padding: 6px 14px; border-radius: 12px; border: 1px solid rgb(255 255 255 / 35%); background: rgb(255 255 255 / 12%); color: #fff; font-weight: 600; }
+.dag-timer .dag-hoofd, .dag-timer-vraag button:first-of-type { background: #f4c96b; color: #1d2b28; border-color: #f4c96b; }
+.prio-dag { min-height: 30px !important; min-width: 34px; padding: 2px 6px !important; font-size: .9rem !important; background: transparent !important; border-color: rgb(255 255 255 / 25%) !important; }

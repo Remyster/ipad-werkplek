@@ -27,6 +27,7 @@
   <script src="./slim.js" defer></script>
   <script src="./nu.js" defer></script>
   <script src="./ontleed.js" defer></script>
+  <script src="./dag.js" defer></script>
   <script src="./woord.js" defer></script>
   <script src="./werkbeschrijvingen.js" defer></script>
   <script src="./kluis.js" defer></script>
@@ -77,6 +78,25 @@
           <section class="prio prio-wel"><h3>🧩 Rest <small>niet urgent, niet belangrijk: tussendoor</small></h3><ul id="prio-wel"></ul></section>
         </div>
         <p id="prio-wacht" class="prio-wacht" hidden></p>
+      </article>
+      <article id="dag-card" class="dag-card" aria-label="Mijn dag">
+        <div class="dag-head"><span class="eyebrow">🕒 MIJN DAG</span><span id="dag-samen"></span></div>
+        <div id="dag-timer" class="dag-timer" hidden>
+          <span id="dag-timer-titel" class="dag-timer-titel"></span>
+          <output id="dag-timer-klok" class="dag-timer-klok">0:00</output>
+          <div class="dag-balk"><span id="dag-timer-balk"></span></div>
+          <p id="dag-timer-vraag" class="dag-timer-vraag" hidden>⏰ Tijd om! Klaar, of nog even? <button id="dag-klaar2" type="button">✓ Klaar</button><button id="dag-nog5" type="button">+5 min</button></p>
+          <div class="dag-timer-knoppen"><button id="dag-pauze" type="button">⏸ Pauze</button><button id="dag-plus" type="button">+5 min</button><button id="dag-klaar" type="button" class="dag-hoofd">✓ Klaar</button><button id="dag-stop" type="button">■ Stop</button></div>
+        </div>
+        <ul id="dag-lijst" class="dag-lijst"></ul>
+        <form id="dag-form" class="dag-form">
+          <input id="dag-titel" type="text" maxlength="200" placeholder="Klein klusje erbij… bv. mail Kinney terugsturen" autocomplete="off">
+          <div id="dag-duur" class="dag-duur" role="group" aria-label="Hoe lang">
+            <button type="button" data-min="5" aria-pressed="false">5</button><button type="button" data-min="10" aria-pressed="false">10</button><button type="button" data-min="15" aria-pressed="true">15</button><button type="button" data-min="25" aria-pressed="false">25</button><button type="button" data-min="45" aria-pressed="false">45</button><span>min</span>
+          </div>
+          <button type="submit" class="dag-hoofd">＋ Erbij</button>
+        </form>
+        <p id="dag-status" class="dag-status" role="status"></p>
       </article>
       <div class="cards">
         <article>

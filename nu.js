@@ -136,6 +136,7 @@
     if (when) title.append(Object.assign(document.createElement("small"), { textContent: when }));
     li.append(check, title);
     window.WorkplaceOntleed?.decorate(li, task);
+    window.WorkplaceDag?.decorate(li, task);
     if (isFixed(task) && bucket(task) === "urgent") {
       const actions = document.createElement("span");
       actions.className = "prio-fixed";

@@ -982,3 +982,7 @@ zijn nog niet geverifieerd.
 ## Versie 29.2
 
 - **Meetlijst leegmaken bewaart eerst een reserve.** De meting gaat naar **↩ Vorige metingen** onder de knop (de laatste 3; bij de vierde valt de oudste eraf). Per reserve zie je wanneer hij is leeggemaakt, van welke meetdatum en hoeveel velden, met **Terugzetten**. Staat er op dat moment iets in de lijst, dan gaat dat eerst zelf naar de reserves, dus terugzetten wist nooit iets. De reserves zitten in het document zelf en gaan mee naar de cloud, dus ze staan op al je apparaten.
+
+## Versie 30
+
+- **🕒 Mijn dag** op Vandaag, onder Wat nu: zet kleine klusjes in je dag met hoe lang ze duren (5/10/15/25/45 min), of tik **🕒** bij een taak in Wat nu om een grote taak erbij te zetten (25 min). Bij elk klusje **▶ Start**: grote timer met **⏸ Pauze**, **+5 min**, **✓ Klaar** en **■ Stop**. Is de tijd om, dan trilt hij, piept hij, geeft hij een melding en vraagt hij "Klaar, of nog even?". Een WerkHub-taak afvinken vraagt of hij ook in WerkHub op klaar mag. Klusjes die niet af kwamen schuiven de volgende dag mee. Opslag in `werkplek_dag` (zie WERKPLEK-DAG-MIGRATIE.sql), dus op al je apparaten hetzelfde; de lopende timer is per apparaat en loopt door als je de app sluit.
