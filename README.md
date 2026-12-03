@@ -999,6 +999,16 @@ zijn nog niet geverifieerd.
   iets komt bepaal je zelf; de werk-Outlook is dicht. Heeft een taak al een dag, dan heet de knop
   **📅 Verzet**.
 
+## Versie 39
+
+- **ℹ️ Werking & info LWS** bovenaan de LWS-meetstaat: opent je eigen naslagnotitie over pompen,
+  kasten en afsluiters. Lezen met kopjes en opsommingen, onderaan **＋ Erbij** voor een snelle
+  aanvulling (met datum, onder "AANVULLINGEN"), en **✏️ Bewerken** voor de hele tekst.
+- De tekst staat in Supabase (`werkplek_info`, alleen jouw account), niet in de code: deze repo is
+  openbaar en de notitie is intern. Kopie op het apparaat voor offline lezen.
+- Bij elke opslag gaat de vorige versie eerst naar `werkplek_info_versies`; er gaat nooit iets weg.
+- `WorkplaceInfo.knop(sleutel, titel)` kan later ook bij DWAT/AKF of andere lijsten.
+
 ## Versie 38
 
 - **Taakvakje afvinken vóórdat de taak in WerkHub stond, gooide de taak weg.** Het lezen gebeurt pas

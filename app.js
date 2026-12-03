@@ -1147,6 +1147,10 @@
   }
 
   function renderLws(container) {
+    if (window.WorkplaceInfo) {
+      const info = window.WorkplaceInfo.knop("lws", "LWS - pompen, kasten en afsluiters", "ℹ️ Werking & info LWS (pompen, kasten, afsluiters)");
+      container.append(info);
+    }
     const visit = document.createElement("div");
     visit.className = "measure-grid";
     visit.append(measurementInput("visit.date", "Datum", "date"), measurementInput("visit.start", "Aanvang", "time"),

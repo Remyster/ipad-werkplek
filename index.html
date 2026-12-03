@@ -29,6 +29,7 @@
   <script src="./ontleed.js" defer></script>
   <script src="./dag.js" defer></script>
   <script src="./plan.js" defer></script>
+  <script src="./info.js" defer></script>
   <script src="./woord.js" defer></script>
   <script src="./werkbeschrijvingen.js" defer></script>
   <script src="./kluis.js" defer></script>
@@ -496,6 +497,15 @@
     <p id="lmra-dialog-saved" class="lmra-saved" role="status"></p>
     <div class="lmra-dialog-actions"><button id="lmra-dialog-alles" type="button" title="Zet alle open vragen op Ja. Klopt er één niet, tik dan op Nee.">Rest op Ja</button><button id="lmra-dialog-new" type="button">+ Nieuwe</button><button id="lmra-dialog-full" type="button">Volledig formulier</button></div>
     <div id="lmra-dialog-archive" class="safety-archive"></div>
+  </dialog>
+  <dialog id="info-dialog" class="lmra-dialog info-dialog" aria-labelledby="info-titel">
+    <div class="lmra-dialog-head"><h2 id="info-titel">ℹ️ Werking &amp; info</h2><button id="info-sluit" type="button">Klaar</button></div>
+    <div id="info-lees" class="info-lees"></div>
+    <div id="info-bewerk" hidden><textarea id="info-tekst" rows="18" spellcheck="true"></textarea>
+      <p class="info-tip">Tip: een regel in HOOFDLETTERS wordt een kopje, een regel met "- " een opsommingsteken.</p></div>
+    <form id="info-aanvul-form" class="info-aanvul"><input id="info-aanvul" type="text" maxlength="1000" placeholder="Iets erbij zetten… bv. kast 3 sleutel hangt in de container" autocomplete="off"><button type="submit">＋ Erbij</button></form>
+    <div class="lmra-dialog-actions"><button id="info-knop-bewerk" type="button">✏️ Bewerken</button><button id="info-knop-opslaan" type="button" class="nu-primary" hidden>💾 Opslaan</button></div>
+    <p id="info-status" class="lmra-saved" role="status"></p>
   </dialog>
   <dialog id="plan-dialog" class="choice-dialog plan-dialog" aria-labelledby="plan-head">
     <div class="choice-head"><h2 id="plan-head">📅 Inplannen</h2><button id="plan-sluit" type="button" aria-label="Sluiten">✕</button></div>
