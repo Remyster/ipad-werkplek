@@ -148,10 +148,11 @@
     return { title: lines[first].slice(0, 200), note: lines.slice(first + 1).join("\n").slice(0, 3800) };
   }
 
-  async function processBoxes() {
+  async function processBoxes(nu = false) {
     const doc = boxDoc;
-    if (!doc || boxBusy) return;
-    if (W().isDrawing()) { scheduleBoxes(doc, 2500); return; }
+    if (!doc) return;
+    if (boxBusy) { scheduleBoxes(doc, 1500); return; }
+    if (!nu && W().isDrawing()) { scheduleBoxes(doc, 2500); return; }
     const work = [];
     let touched = false;
     for (const box of doc.strokes) {
@@ -225,7 +226,17 @@
     return true;
   }
 
-  async function markDone(box) {
+  async function markDone(box, doc) {
+    // Vinkje op een vakje waarvan de taak nog niet in WerkHub staat, maar met tekst erachter:
+    // dan eerst de taak maken (nu meteen), niet stil afvinken. Anders raak je de taak kwijt.
+    if (!box.box.taskId && doc && regionStrokes(doc, box).length) {
+      W().notify("Je taak wordt nu in WerkHub gezet…");
+      boxDoc = doc;
+      clearTimeout(boxTimer);
+      await processBoxes(true);
+      if (box.box.taskId) W().notify(`Taak staat in WerkHub: ${box.box.title}. Wil je hem meteen op klaar?`, "Op klaar", () => markDone(box, doc), 12000);
+      return;
+    }
     box.box.done = true;
     W().changed();
     if (!box.box.taskId) { W().notify("Vakje afgevinkt."); return; }
@@ -246,7 +257,15 @@
   function afterStroke(doc, stroke) {
     if (!boxesOn()) return;
     const target = tickTarget(doc, stroke);
-    if (target) { markDone(target); return; }
+    if (target) {
+      // Vinkje op een vakje dat nog geen taak is: dat vinkje is "verstuur", geen inkt voor de taak.
+      if (!target.box.taskId && regionStrokes(doc, target).length) {
+        const index = doc.strokes.indexOf(stroke);
+        if (index >= 0) { doc.strokes.splice(index, 1); W().changed(); W().refresh?.(); }
+      }
+      markDone(target, doc);
+      return;
+    }
     if (isBoxStroke(stroke)) {
       stroke.box = { id: crypto.randomUUID() };
       W().changed();
@@ -257,7 +276,7 @@
     const owner = doc.strokes.find(box => box.box && !box.box.done && regionStrokes(doc, box).includes(stroke));
     if (!owner) return;
     W().refresh?.(); // de rechthoek om het vakje meteen laten meegroeien
-    scheduleBoxes(doc);
+    scheduleBoxes(doc, 4000);
     // Eén keer per vakje: wil je niet wachten, dan meteen lezen.
     if (!owner.box.taskId && !offered.has(owner.box.id)) {
       offered.add(owner.box.id);

@@ -999,6 +999,14 @@ zijn nog niet geverifieerd.
   iets komt bepaal je zelf; de werk-Outlook is dicht. Heeft een taak al een dag, dan heet de knop
   **📅 Verzet**.
 
+## Versie 38
+
+- **Taakvakje afvinken vóórdat de taak in WerkHub stond, gooide de taak weg.** Het lezen gebeurt pas
+  een paar tellen nadat je stopt met schrijven; vinkte je eerder af, dan werd het vakje "klaar" en
+  las hij het nooit meer. Nu: vinkje op een vakje met tekst dat nog geen taak is = "verstuur nu".
+  De taak wordt meteen gemaakt (open, in Taken), het vinkje zelf wordt weggehaald, en je krijgt de
+  keuze "Op klaar" als je hem echt al af had.
+
 ## Versie 37
 
 - Nieuwe vaste map in de Werkmap: **Notities / Zelf leren**, met een eigen schrijfblad zoals de
