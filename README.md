@@ -999,6 +999,11 @@ zijn nog niet geverifieerd.
   iets komt bepaal je zelf; de werk-Outlook is dicht. Heeft een taak al een dag, dan heet de knop
   **📅 Verzet**.
 
+## Versie 35
+
+- 🛒 Werk kopen is weg van Vandaag: die lijst staat al in WerkHub bij Kopen. De lijst zelf en
+  wat erop staat zijn niet aangeraakt; "kopen werk" via horloge/NotitieHub komt daar nog steeds in.
+
 ## Versie 34
 
 - Vandaag begint met **🕒 Mijn dag** (je dagindeling), daarna pas Wat nu.
