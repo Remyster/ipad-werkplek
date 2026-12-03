@@ -999,6 +999,16 @@ zijn nog niet geverifieerd.
   iets komt bepaal je zelf; de werk-Outlook is dicht. Heeft een taak al een dag, dan heet de knop
   **📅 Verzet**.
 
+## Versie 36
+
+- **Mijn dag is een echt lijstje.** Het invulveld is groter; zet er meerdere dingen in, één per
+  regel (ook geplakt of gedicteerd), en ＋ Erbij zet ze allemaal in je dag. "… 10 min" aan het
+  eind van een regel geeft die regel een eigen duur, anders telt de gekozen tijd. Streepjes of
+  nummers vooraan (zoals bij een geplakt lijstje) worden weggehaald.
+- **Soort dag:** 🏠 Thuisdag · 📑 Admindag · 🚐 Buitendag · 🏢 Kantoor bovenaan Mijn dag. Nog eens
+  tikken haalt hem weg. Bewaard per datum (kolom `soort` in `werkplek_dag`), schuift niet mee
+  naar morgen.
+
 ## Versie 35
 
 - 🛒 Werk kopen is weg van Vandaag: die lijst staat al in WerkHub bij Kopen. De lijst zelf en

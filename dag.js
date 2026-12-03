@@ -34,7 +34,7 @@
       try {
         await H().call("werkplek_dag?on_conflict=datum", { method: "POST",
           headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-          body: JSON.stringify([{ datum: dag.datum, items: dag.items, updated_at: new Date().toISOString() }]) });
+          body: JSON.stringify([{ datum: dag.datum, items: dag.items, soort: dag.soort || null, updated_at: new Date().toISOString() }]) });
         say("");
       } catch (error) { say("Bewaard op dit apparaat; cloud lukte nog niet."); }
     }, 600);
@@ -50,10 +50,10 @@
     }
     render();
     try {
-      const rows = await H().call(`werkplek_dag?datum=eq.${vandaag()}&select=items,updated_at`);
+      const rows = await H().call(`werkplek_dag?datum=eq.${vandaag()}&select=items,soort,updated_at`);
       if (Array.isArray(rows) && rows[0]) {
         const cloudTijd = new Date(rows[0].updated_at).getTime();
-        if (!dag.bijgewerkt || cloudTijd > dag.bijgewerkt) { dag = { datum: vandaag(), items: rows[0].items || [], bijgewerkt: cloudTijd }; schrijfLokaal(); render(); }
+        if (!dag.bijgewerkt || cloudTijd > dag.bijgewerkt) { dag = { datum: vandaag(), items: rows[0].items || [], soort: rows[0].soort || null, bijgewerkt: cloudTijd }; schrijfLokaal(); render(); }
       } else if (dag.items.length) bewaar();
     } catch (error) { /* niet ingelogd of offline: lokale lijst blijft */ }
   }
@@ -69,7 +69,29 @@
     say(`＋ ${titel} (${Number(min) || 15} min)`);
   }
 
+  // Meerdere regels in één keer: elke regel een klus; "… 10 min" of "… 10m" aan het eind = eigen duur.
+  function voegLijstToe(tekst, min) {
+    const regels = String(tekst || "").split(/\r?\n/).map(r => r.replace(/^\s*(?:[-*•·]|\d+[.)])\s*/, "").trim()).filter(Boolean);
+    if (!regels.length) { voegToe("", min); return false; }
+    if (regels.length === 1) { const p = leesDuur(regels[0], min); voegToe(p.titel, p.min); return true; }
+    regels.forEach(regel => { const p = leesDuur(regel, min); const t = p.titel.slice(0, 200); if (t) dag.items.push({ id: nieuwId(), titel: t, min: p.min, taskId: null, klaar: false }); });
+    bewaar(); render();
+    say(`＋ ${regels.length} dingen in je dag gezet.`);
+    return true;
+  }
+  function leesDuur(regel, min) {
+    const m = regel.match(/^(.*?)[\s,(-]*(\d{1,3})\s*(?:min(?:uten|uut)?|m)\)?\s*$/i);
+    if (m && m[1].trim() && Number(m[2]) > 0 && Number(m[2]) <= 480) return { titel: m[1].trim(), min: Number(m[2]) };
+    return { titel: regel, min: Number(min) || 15 };
+  }
+
+  const SOORTEN = { thuis: "🏠 Thuisdag", admin: "📑 Admindag", buiten: "🚐 Buitendag", kantoor: "🏢 Kantoor" };
+  function renderSoort() {
+    $("dag-soort")?.querySelectorAll("button[data-soort]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.soort === dag.soort)));
+  }
+
   function render() {
+    renderSoort();
     const lijst = $("dag-lijst");
     const open = dag.items.filter(item => !item.klaar), klaar = dag.items.filter(item => item.klaar);
     const minuten = open.reduce((som, item) => som + (Number(item.min) || 0), 0);
@@ -201,7 +223,14 @@
     gekozenMin = Number(knop.dataset.min);
     $("dag-duur").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === knop)));
   });
-  $("dag-form").addEventListener("submit", event => { event.preventDefault(); voegToe($("dag-titel").value, gekozenMin); $("dag-titel").value = ""; });
+  $("dag-form").addEventListener("submit", event => { event.preventDefault(); if (voegLijstToe($("dag-titel").value, gekozenMin)) $("dag-titel").value = ""; });
+  $("dag-soort")?.addEventListener("click", event => {
+    const knop = event.target.closest("button[data-soort]");
+    if (!knop) return;
+    dag.soort = dag.soort === knop.dataset.soort ? null : knop.dataset.soort;
+    bewaar(); renderSoort();
+    say(dag.soort ? `Vandaag: ${SOORTEN[dag.soort]}` : "");
+  });
   $("dag-pauze").addEventListener("click", pauze);
   $("dag-plus").addEventListener("click", () => plus(5));
   $("dag-nog5").addEventListener("click", () => plus(5));

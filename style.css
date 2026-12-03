@@ -624,3 +624,10 @@ button.prio-plan { border: 0; cursor: pointer; font: inherit; }
 .lmra-knop .lmra-hoofd small { font-weight: 500; font-size: .82rem; color: #50645c; }
 .lmra-knop[data-tone="ok"] .lmra-hoofd { background: #eef8f2; border-color: #3a9d6a; }
 .lmra-knop[data-tone="stop"] .lmra-hoofd { background: #fdeeed; border-color: #d33b32; }
+
+/* v36: Mijn dag als lijstje + soort dag */
+.dag-form textarea#dag-titel { flex: 1 1 100%; min-height: 84px; padding: 8px 10px; border-radius: 10px; border: 1px solid #b4c4b9; font: inherit; font-size: 1rem; resize: vertical; }
+.dag-tip { flex: 1 1 100%; color: #5d736d; font-size: .8rem; }
+.dag-soort { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.dag-soort button { min-height: 38px; padding: 4px 12px; border-radius: 999px; border: 1px solid #c8d3ce; background: #fff; font-size: .9rem; }
+.dag-soort button[aria-pressed="true"] { background: #173c39; color: #fff; border-color: #173c39; font-weight: 700; }

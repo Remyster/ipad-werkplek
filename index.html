@@ -68,6 +68,7 @@
       <h2>Een rustige start</h2>
       <article id="dag-card" class="dag-card" aria-label="Mijn dag">
         <div class="dag-head"><span class="eyebrow">🕒 MIJN DAG</span><span id="dag-samen"></span></div>
+        <div id="dag-soort" class="dag-soort" role="group" aria-label="Soort dag"><button type="button" data-soort="thuis" aria-pressed="false">🏠 Thuisdag</button><button type="button" data-soort="admin" aria-pressed="false">📑 Admindag</button><button type="button" data-soort="buiten" aria-pressed="false">🚐 Buitendag</button><button type="button" data-soort="kantoor" aria-pressed="false">🏢 Kantoor</button></div>
         <div id="dag-timer" class="dag-timer" hidden>
           <span id="dag-timer-titel" class="dag-timer-titel"></span>
           <output id="dag-timer-klok" class="dag-timer-klok">0:00</output>
@@ -77,11 +78,12 @@
         </div>
         <ul id="dag-lijst" class="dag-lijst"></ul>
         <form id="dag-form" class="dag-form">
-          <input id="dag-titel" type="text" maxlength="200" placeholder="Klein klusje erbij… bv. mail Kinney terugsturen" autocomplete="off">
+          <textarea id="dag-titel" rows="2" maxlength="4000" placeholder="Wat wil je vandaag doen? Eén ding per regel.&#10;bv. mail Kinney terugsturen&#10;facturen inleveren 25 min" autocomplete="off"></textarea>
           <div id="dag-duur" class="dag-duur" role="group" aria-label="Hoe lang">
             <button type="button" data-min="5" aria-pressed="false">5</button><button type="button" data-min="10" aria-pressed="false">10</button><button type="button" data-min="15" aria-pressed="true">15</button><button type="button" data-min="25" aria-pressed="false">25</button><button type="button" data-min="45" aria-pressed="false">45</button><span>min</span>
           </div>
           <button type="submit" class="dag-hoofd">＋ Erbij</button>
+          <small class="dag-tip">Meerdere tegelijk? Eén per regel. Zet er "10 min" achter voor een eigen duur, anders telt de gekozen tijd.</small>
         </form>
         <p id="dag-status" class="dag-status" role="status"></p>
       </article>
