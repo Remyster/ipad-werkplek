@@ -999,6 +999,13 @@ zijn nog niet geverifieerd.
   iets komt bepaal je zelf; de werk-Outlook is dicht. Heeft een taak al een dag, dan heet de knop
   **📅 Verzet**.
 
+## Versie 40
+
+- **⛶ Volledig scherm** bij WerkHub (en AI Hub) op Vandaag: het paneel vult het hele scherm,
+  **✕ Sluiten** rechtsboven (of Esc) brengt je terug. WerkHub herlaadt daarbij niet.
+- Wat nu: een subtaak met een "Wordt belangrijk op"-datum staat meteen bij 📌 Gepland, niet pas
+  op die dag (gelijk met WerkHub v43).
+
 ## Versie 39
 
 - **ℹ️ Werking & info LWS** bovenaan de LWS-meetstaat: opent je eigen naslagnotitie over pompen,

@@ -648,3 +648,11 @@ button.info-open { min-height: 48px; padding: 8px 16px; margin: 0 0 12px; border
 .info-aanvul { display: flex; gap: 8px; margin-top: 10px; }
 .info-aanvul input { flex: 1; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid #b4c4b9; font-size: 1rem; }
 .info-aanvul button { min-height: 44px; padding: 6px 16px; border-radius: 12px; font-weight: 700; }
+
+/* v40: ⛶ hub volledig scherm */
+.hub-vol-knop { min-height: 40px; margin-left: 8px; padding: 4px 12px; border-radius: 10px; font-size: .9rem; font-weight: 600; vertical-align: middle; }
+.task-panel.hub-vol { position: fixed; inset: 0; z-index: 900; margin: 0; padding: max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)); border-radius: 0; background: #fff; display: flex; flex-direction: column; }
+.task-panel.hub-vol h3 { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+.task-panel.hub-vol .hub-vol-knop { margin-left: auto; min-height: 48px; padding: 6px 18px; background: #173c39; color: #fff; border-color: #173c39; font-size: 1rem; }
+.task-panel.hub-vol iframe { flex: 1; height: auto !important; min-height: 0 !important; margin-top: 0; }
+body.hub-vol-open { overflow: hidden; }

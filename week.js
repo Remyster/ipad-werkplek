@@ -25,6 +25,29 @@
   try { savedHub = localStorage.getItem(HUB_KEY) || "werkhub"; } catch (error) { /* standaard WerkHub */ }
   showHub(savedHub);
 
+  // ⛶ Volledig scherm: het hub-paneel over het hele scherm, met ✕ Sluiten (en Esc) om terug te gaan.
+  // Gewoon een vaste laag in de pagina, geen browser-fullscreen: die werkt op de iPad niet overal
+  // en zou je uit de Werkplek-app gooien. De iframe blijft dezelfde, dus WerkHub herlaadt niet.
+  function volScherm(id, aan) {
+    const paneel = $(id);
+    if (!paneel) return;
+    document.querySelectorAll(".task-panel.hub-vol").forEach(p => { if (p !== paneel) { p.classList.remove("hub-vol"); } });
+    paneel.classList.toggle("hub-vol", aan);
+    document.body.classList.toggle("hub-vol-open", aan);
+    paneel.querySelectorAll(".hub-vol-knop").forEach(knop => { knop.textContent = aan ? "✕ Sluiten" : "⛶ Volledig scherm"; });
+    if (aan) paneel.hidden = false;
+  }
+  document.querySelectorAll(".hub-vol-knop").forEach(knop => knop.addEventListener("click", () => {
+    const paneel = $(knop.dataset.vol);
+    if (knop.dataset.vol === "hub-panel-aihub") { const frame = $("hub-frame"); if (frame && !frame.getAttribute("src")) frame.src = AI_HUB_URL; }
+    volScherm(knop.dataset.vol, !paneel.classList.contains("hub-vol"));
+  }));
+  document.addEventListener("keydown", event => {
+    const open = document.querySelector(".task-panel.hub-vol");
+    if (event.key === "Escape" && open) volScherm(open.id, false);
+  });
+  document.addEventListener("werkplek-tab", () => { const open = document.querySelector(".task-panel.hub-vol"); if (open) volScherm(open.id, false); });
+
   // ---- Week: de komende 7 dagen, afspraken en WerkHub-taken per dag ----
   // Vervangt de oude tab "AI Hub & projecten", die alleen een link bevatte.
   // Belangrijk betekent sinds WerkHub v30 "staat ingepland"; een belangrijke taak zonder

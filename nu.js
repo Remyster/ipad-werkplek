@@ -14,8 +14,8 @@
 
   // Zelfde regel als WerkHub: zonder gekozen prioriteit is een taak met deadline binnen 2 dagen urgent.
   function bucket(task) {
-    // Een subtaak met belangrijk_vanaf schuift op die dag naar Belangrijk, net als in WerkHub (v30).
-    if (task.taaktype === "subtaak") return task.belangrijk_vanaf && task.belangrijk_vanaf <= iso(new Date()) ? "belangrijk" : task.prioriteit === "delegeren" ? "urgent" : "wel";
+    // Een subtaak met een "wordt belangrijk op"-datum staat meteen bij Gepland, net als in WerkHub (v43).
+    if (task.taaktype === "subtaak") return task.belangrijk_vanaf ? "belangrijk" : task.prioriteit === "delegeren" ? "urgent" : "wel";
     // Vaste taak (komt elke dag/week/maand terug): op de dag zelf of te laat bij Doen, anders niet in Wat nu.
     if (task.herhaling && task.herhaling !== "eenmalig") return task.deadline && task.deadline <= iso(new Date()) ? "urgent" : "vast";
     if (task.prioriteit === "urgent" || task.prioriteit === "belangrijk") return task.prioriteit;
