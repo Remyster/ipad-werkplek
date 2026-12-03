@@ -626,3 +626,11 @@ button.prio-plan { border: 0; cursor: pointer; font: inherit; }
 .sdi-uitleg ol, .sdi-uitleg ul { margin: 0 0 6px; padding-left: 1.4em; display: grid; gap: 6px; line-height: 1.45; }
 .sdi-let { margin: 8px 0 4px; padding: 8px 10px; border-radius: 10px; background: #fff3e0; color: #7a4100; font-weight: 600; }
 .sdi-bron { margin: 12px 0 0; font-size: .82rem; color: #5d746e; }
+
+/* v34: LMRA als knoppenrij, Mijn dag bovenaan Vandaag */
+.lmra-knop { padding: 6px 8px; gap: 6px; }
+.lmra-knop button { min-height: 44px; padding: 6px 12px; border-radius: 12px; }
+.lmra-knop .lmra-hoofd { flex: 1 1 260px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; font-weight: 700; font-size: 1.05rem; background: #fff3d6; border: 2px solid #e0b44a; }
+.lmra-knop .lmra-hoofd small { font-weight: 500; font-size: .82rem; color: #50645c; }
+.lmra-knop[data-tone="ok"] .lmra-hoofd { background: #eef8f2; border-color: #3a9d6a; }
+.lmra-knop[data-tone="stop"] .lmra-hoofd { background: #fdeeed; border-color: #d33b32; }

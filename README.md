@@ -999,6 +999,13 @@ zijn nog niet geverifieerd.
   iets komt bepaal je zelf; de werk-Outlook is dicht. Heeft een taak al een dag, dan heet de knop
   **📅 Verzet**.
 
+## Versie 34
+
+- Vandaag begint met **🕒 Mijn dag** (je dagindeling), daarna pas Wat nu.
+- De LMRA is geen grote kaart meer maar één knoppenrij onder Mijn dag: de grote knop
+  **⚡ LMRA** start een nieuwe LMRA en toont klein de stand van de laatste; ernaast
+  Laatste, 📋 TRA en 📚 Archief. Kleur groen/rood/geel zoals voorheen.
+
 ## Versie 33
 - **DWAT/AKF-meetlijst: SDI/MFI (BKKT Tester).** Een ingeklapt stappenplan uit de handleiding
   QA-M-009 rev 0.2: voorbereiden, meten, afronden, wat te doen als hij afbreekt, en eens per maand

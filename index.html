@@ -67,20 +67,6 @@
     <section id="today">
       <p class="eyebrow" id="today-date"></p>
       <h2>Een rustige start</h2>
-      <article id="lmra-card" class="lmra-card" aria-label="Laatste LMRA">
-        <span class="eyebrow">⚡ LMRA</span><p id="lmra-card-status">Laden…</p>
-        <div class="panel-actions"><button id="lmra-card-new" type="button">⚡ Nieuwe LMRA</button><button id="lmra-card-open" type="button">Laatste openen</button><button id="tra-card-open" type="button">📋 TRA</button><button id="lmra-card-archive" type="button">📚 Archief</button></div>
-      </article>
-      <article id="nu-card" class="nu-card" aria-label="Prioriteiten">
-        <div class="nu-head"><span class="eyebrow">WAT NU</span><span id="nu-status" role="status"></span><button id="nu-refresh" type="button" title="Ververs" aria-label="Ververs">↻</button></div>
-        <div class="prio-grid">
-          <section class="prio prio-urgent"><h3>🔥 Doen <small>urgent + belangrijk: nu</small></h3><ul id="prio-urgent"></ul></section>
-          <section class="prio prio-belangrijk"><h3>📌 Gepland <small>belangrijk: staat in je agenda</small></h3><ul id="prio-belangrijk"></ul></section>
-          <section class="prio prio-ontleden"><h3>🪓 Ontleden <small>grote klus? hak hem in kleine stappen</small></h3><ul id="prio-ontleden"></ul></section>
-          <section class="prio prio-wel"><h3>🧩 Rest <small>niet urgent, niet belangrijk: tussendoor</small></h3><ul id="prio-wel"></ul></section>
-        </div>
-        <p id="prio-wacht" class="prio-wacht" hidden></p>
-      </article>
       <article id="dag-card" class="dag-card" aria-label="Mijn dag">
         <div class="dag-head"><span class="eyebrow">🕒 MIJN DAG</span><span id="dag-samen"></span></div>
         <div id="dag-timer" class="dag-timer" hidden>
@@ -99,6 +85,20 @@
           <button type="submit" class="dag-hoofd">＋ Erbij</button>
         </form>
         <p id="dag-status" class="dag-status" role="status"></p>
+      </article>
+      <div id="lmra-card" class="lmra-card lmra-knop" aria-label="LMRA">
+        <button id="lmra-card-new" type="button" class="lmra-hoofd">⚡ LMRA <small id="lmra-card-status">Laden…</small></button>
+        <button id="lmra-card-open" type="button">Laatste</button><button id="tra-card-open" type="button">📋 TRA</button><button id="lmra-card-archive" type="button">📚 Archief</button>
+      </div>
+      <article id="nu-card" class="nu-card" aria-label="Prioriteiten">
+        <div class="nu-head"><span class="eyebrow">WAT NU</span><span id="nu-status" role="status"></span><button id="nu-refresh" type="button" title="Ververs" aria-label="Ververs">↻</button></div>
+        <div class="prio-grid">
+          <section class="prio prio-urgent"><h3>🔥 Doen <small>urgent + belangrijk: nu</small></h3><ul id="prio-urgent"></ul></section>
+          <section class="prio prio-belangrijk"><h3>📌 Gepland <small>belangrijk: staat in je agenda</small></h3><ul id="prio-belangrijk"></ul></section>
+          <section class="prio prio-ontleden"><h3>🪓 Ontleden <small>grote klus? hak hem in kleine stappen</small></h3><ul id="prio-ontleden"></ul></section>
+          <section class="prio prio-wel"><h3>🧩 Rest <small>niet urgent, niet belangrijk: tussendoor</small></h3><ul id="prio-wel"></ul></section>
+        </div>
+        <p id="prio-wacht" class="prio-wacht" hidden></p>
       </article>
       <details id="koop-card" class="dag-card koop-card">
         <summary class="dag-head"><span class="eyebrow">🛒 WERK KOPEN</span><span id="koop-aantal" class="koop-aantal"></span></summary>
