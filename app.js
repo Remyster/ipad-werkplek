@@ -2181,6 +2181,7 @@
     { key: "pwn-guidelines", title: "PWN Guidelines" },
     { key: "pwn-contacten-routes", title: "PWN Contacten en Routes" },
     { key: "opleidingen-cursus", title: "Opleidingen / Cursus" },
+    { key: "notities-zelf-leren", title: "Notities / Zelf leren" },
     // Notities die je in de WerkHub-dump als "notitie" sorteert, komen hier als schriftblad binnen.
     // Geen vast notitieblad: de knop opent de nieuwste notitie uit de dump.
     { key: "uit-de-dump", title: "📥 Uit de Dump", inbox: true }

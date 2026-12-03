@@ -999,6 +999,11 @@ zijn nog niet geverifieerd.
   iets komt bepaal je zelf; de werk-Outlook is dicht. Heeft een taak al een dag, dan heet de knop
   **📅 Verzet**.
 
+## Versie 37
+
+- Nieuwe vaste map in de Werkmap: **Notities / Zelf leren**, met een eigen schrijfblad zoals de
+  andere vaste mappen. Bestaande mappen en bladen zijn niet aangeraakt.
+
 ## Versie 36
 
 - **Mijn dag is een echt lijstje.** Het invulveld is groter; zet er meerdere dingen in, één per
