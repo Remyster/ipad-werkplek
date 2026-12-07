@@ -656,3 +656,10 @@ button.info-open { min-height: 48px; padding: 8px 16px; margin: 0 0 12px; border
 .task-panel.hub-vol .hub-vol-knop { margin-left: auto; min-height: 48px; padding: 6px 18px; background: #173c39; color: #fff; border-color: #173c39; font-size: 1rem; }
 .task-panel.hub-vol iframe { flex: 1; height: auto !important; min-height: 0 !important; margin-top: 0; }
 body.hub-vol-open { overflow: hidden; }
+.cijfer-hulp .cijfer-nu { background: #a3d9b1; }
+.hwl-stappen { margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: #fff7e3; border: 1px solid #f0d79a; }
+.hwl-stappen h4 { margin: 6px 0 8px; }
+.hwl-stappen .check-row { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.hwl-stappen .check-row label { display: flex; align-items: center; gap: 8px; min-height: 40px; font-weight: 600; }
+.hwl-stappen .check-row input { width: 24px; height: 24px; margin: 0; }
+.hwl-stappen ol { margin: 0 0 4px; padding-left: 1.4em; display: grid; gap: 6px; line-height: 1.45; }

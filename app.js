@@ -986,7 +986,8 @@
     input.value = String(fieldValue(key));
     // Meetwaarden (pH, EGV, O2 …): meteen het cijfertoetsenbord. "/" (bv. O2 95/8,9), "," en ":"
     // staan daar niet altijd op, dus die komen als knopjes boven het veld (cijferHulp).
-    if (/^measure\./.test(key) || /^meter\.\w+\.value$/.test(key)) {
+    // Ook de tijd- en datumvakjes (debietmeters, start SDI): daar mist de : of / anders.
+    if (/^measure\./.test(key) || /^meter\.\w+\.(value|time|date)$/.test(key) || key === "sdi.start") {
       input.inputMode = "decimal";
       input.autocomplete = "off";
       input.spellcheck = false;
@@ -1001,6 +1002,18 @@
     const bar = document.createElement("div");
     bar.className = "cijfer-hulp";
     bar.setAttribute("aria-label", "Extra tekens");
+    // "nu" alleen bij tijdvakjes: vult de huidige tijd in (uu:mm).
+    const nuKnop = Object.assign(document.createElement("button"), { type: "button", textContent: "nu", title: "Huidige tijd invullen" });
+    nuKnop.className = "cijfer-nu";
+    nuKnop.addEventListener("pointerdown", event => event.preventDefault());
+    nuKnop.addEventListener("click", () => {
+      const veld = bar.parentElement?.querySelector("input.cijferveld");
+      if (!veld) return;
+      veld.value = new Date().toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
+      veld.dispatchEvent(new Event("input", { bubbles: true }));
+      veld.focus();
+    });
+    bar.append(nuKnop);
     for (const teken of ["/", ",", ".", ":", "-"]) {
       const knop = Object.assign(document.createElement("button"), { type: "button", textContent: teken, title: `Typ ${teken}` });
       knop.addEventListener("pointerdown", event => event.preventDefault()); // focus en toetsenbord blijven
@@ -1017,7 +1030,11 @@
     }
     document.addEventListener("focusin", event => {
       const veld = event.target;
-      if (veld instanceof HTMLInputElement && veld.classList.contains("cijferveld")) { veld.parentElement.classList.add("cijfer-plek"); veld.parentElement.append(bar); }
+      if (veld instanceof HTMLInputElement && veld.classList.contains("cijferveld")) {
+        const k = veld.dataset.measureField || "";
+        bar.querySelector(".cijfer-nu").hidden = !/(^measure\.time\.|\.time$|^sdi\.start$)/.test(k);
+        veld.parentElement.classList.add("cijfer-plek"); veld.parentElement.append(bar);
+      }
     });
     document.addEventListener("focusout", event => {
       setTimeout(() => { if (!document.activeElement?.classList?.contains("cijferveld")) bar.remove(); }, 150);
@@ -1026,6 +1043,7 @@
   })();
 
   function renderDwatAkf(container) {
+    container.append(monsternameHwl());
     const visit = document.createElement("div");
     visit.className = "measure-grid";
     visit.append(measurementInput("visit.date", "Datum", "date"), measurementInput("visit.start", "Aanvang", "time"),
@@ -1079,6 +1097,27 @@
     notes.value = String(fieldValue("notes"));
     notes.placeholder = "Aantekeningen";
     container.append(heading("Aantekeningen"), notes);
+  }
+
+  // Bovenaan de DWAT/AKF-meetlijst: wat je meeneemt (afvinken per meting) en wat je ter plekke noteert.
+  function monsternameHwl() {
+    const box = document.createElement("section");
+    box.className = "hwl-stappen";
+    box.append(heading("🧰 Monstername HWL: neem mee"));
+    const mee = document.createElement("div");
+    mee.className = "check-row";
+    for (const [key, label] of [["brander", "Brander"], ["meetlint", "Meetlint"], ["containers", "Containers"],
+      ["jerrycans", "Jerrycans"], ["thermometer", "Temperatuurmeter"]]) mee.append(checkbox(`mee.${key}`, label));
+    box.append(mee, heading("📝 Ter plekke opschrijven"));
+    const lijst = document.createElement("ol");
+    for (const stap of [
+      "Hoe laat je elk monster nam: bij Tijdstip in de meetlijst (tik op het vakje, dan \"nu\").",
+      "De temperatuur van het water.",
+      "Bij de kolommen: meet vanaf de bovenkant en noteer het (Waterlevel).",
+      "Wat de debietmeters doen (INF en EFF, onderaan)."
+    ]) lijst.append(Object.assign(document.createElement("li"), { textContent: stap }));
+    box.append(lijst);
+    return box;
   }
 
   // Stappenplan uit de handleiding QA-M-009 rev 0.2 (BKKT B.V., april 2025), ingeklapt zodat de meetlijst kort blijft.
