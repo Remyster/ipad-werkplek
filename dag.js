@@ -69,7 +69,7 @@
     say(`＋ ${titel} (${Number(min) || 15} min)`);
   }
 
-  // Meerdere regels in één keer: elke regel een klus; "… 10 min" of "… 10m" aan het eind = eigen duur.
+  // Meerdere regels in één keer: elke regel een klus; "15 min …" ervoor of "… 10 min" erachter = eigen duur.
   function voegLijstToe(tekst, min) {
     const regels = String(tekst || "").split(/\r?\n/).map(r => r.replace(/^\s*(?:[-*•·]|\d+[.)])\s*/, "").trim()).filter(Boolean);
     if (!regels.length) { voegToe("", min); return false; }
@@ -79,9 +79,20 @@
     say(`＋ ${regels.length} dingen in je dag gezet.`);
     return true;
   }
+  // Duur mag vóór of achter: "15 min mail Kinney", "mail Kinney 15 min", "60m rapport", "1 uur overleg",
+  // "1,5 uur meten", "overleg 1u". Zonder duur telt de gekozen tijd.
+  const EENHEID = String.raw`(min(?:uten|uut|\.)?|m|uur|u|h)`;
+  const VOOR = new RegExp(String.raw`^(\d{1,3}(?:[.,]\d)?)\s*${EENHEID}(?![a-z])[\s:,.\-–]*(.+)$`, "i");
+  const ACHTER = new RegExp(String.raw`^(.*?)[\s,(:\-–]*(\d{1,3}(?:[.,]\d)?)\s*${EENHEID}\)?\.?\s*$`, "i");
+  function naarMin(getal, eenheid) {
+    const n = Number(String(getal).replace(",", "."));
+    return Math.round(/^(uur|u|h)$/i.test(eenheid) ? n * 60 : n);
+  }
   function leesDuur(regel, min) {
-    const m = regel.match(/^(.*?)[\s,(-]*(\d{1,3})\s*(?:min(?:uten|uut)?|m)\)?\s*$/i);
-    if (m && m[1].trim() && Number(m[2]) > 0 && Number(m[2]) <= 480) return { titel: m[1].trim(), min: Number(m[2]) };
+    let m = regel.match(VOOR);
+    if (m && m[3].trim()) { const d = naarMin(m[1], m[2]); if (d > 0 && d <= 480) return { titel: m[3].trim(), min: d }; }
+    m = regel.match(ACHTER);
+    if (m && m[1].trim()) { const d = naarMin(m[2], m[3]); if (d > 0 && d <= 480) return { titel: m[1].trim(), min: d }; }
     return { titel: regel, min: Number(min) || 15 };
   }
 
@@ -96,10 +107,11 @@
     const open = dag.items.filter(item => !item.klaar), klaar = dag.items.filter(item => item.klaar);
     const minuten = open.reduce((som, item) => som + (Number(item.min) || 0), 0);
     $("dag-samen").textContent = open.length ? `${open.length} te doen · ±${minuten >= 60 ? `${Math.floor(minuten / 60)} u ${minuten % 60} min` : `${minuten} min`}${klaar.length ? ` · ${klaar.length} klaar` : ""}` : (klaar.length ? `Alles af! ${klaar.length} gedaan 🎉` : "");
-    if (!dag.items.length) {
-      lijst.replaceChildren(Object.assign(document.createElement("li"), { className: "dag-leeg", textContent: "Nog leeg. Zet hieronder een klein klusje erin, of tik 🕒 bij een taak in Wat nu." }));
+    // Klaar = weg uit de lijst (v80). Ze blijven wel bewaard en tellen mee in "x klaar".
+    if (!open.length) {
+      lijst.replaceChildren(Object.assign(document.createElement("li"), { className: "dag-leeg", textContent: klaar.length ? "Alles af. Zet er nog iets in als je wilt." : "Nog leeg. Zet hieronder een klein klusje erin, of tik 🕒 bij een taak in Wat nu." }));
     } else {
-      lijst.replaceChildren(...[...open, ...klaar].map(item => {
+      lijst.replaceChildren(...open.map(item => {
         const li = document.createElement("li");
         li.className = "dag-item" + (item.klaar ? " klaar" : "") + (timer && timer.id === item.id ? " loopt" : "");
         const vink = Object.assign(document.createElement("button"), { type: "button", className: "dag-vink", title: item.klaar ? "Toch niet klaar" : "Klaar", ariaLabel: `Klaar: ${item.titel}`, textContent: item.klaar ? "✓" : "" });
@@ -141,7 +153,8 @@
     item.klaarOp = Date.now();
     if (timer && timer.id === item.id) stopTimer();
     bewaar(); render();
-    say(`✓ ${item.titel}. Lekker bezig.`);
+    say("");
+    window.WorkplaceWriting?.notify?.(`✓ ${item.titel}. Lekker bezig.`, "Ongedaan", () => heropen(item));
     if (item.taskId && window.confirm(`"${item.titel}" ook in WerkHub op klaar zetten?`)) {
       try { await H().setTaskStatus(item.taskId, "klaar"); window.WorkplaceNu?.load(); }
       catch (error) { say(`WerkHub afvinken mislukt: ${error.message || error}`); }
