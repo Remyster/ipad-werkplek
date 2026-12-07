@@ -1103,6 +1103,13 @@
   function monsternameHwl() {
     const box = document.createElement("section");
     box.className = "hwl-stappen";
+    // Eerst de nitraatsonde: die moet een kwartier tot een uur in de buffer voordat je kunt meten.
+    box.append(heading("⏱️ Eerst: nitraatsonde conditioneren"));
+    const nitraat = document.createElement("div");
+    nitraat.className = "check-row";
+    nitraat.append(checkbox("mee.nitraatbuffer", "Nitraatsonde in de conditioneringsbuffer gezet"));
+    box.append(nitraat, Object.assign(document.createElement("p"), { className: "hwl-uitleg",
+      textContent: "Conditioneer de sonde elke dag 15 tot 30 minuten, of 30 tot 60 minuten na langdurige opslag. Doe dit in de laagste standaard, zonder ISA." }));
     box.append(heading("🧰 Monstername HWL: neem mee"));
     const mee = document.createElement("div");
     mee.className = "check-row";
