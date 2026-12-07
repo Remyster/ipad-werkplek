@@ -664,3 +664,18 @@ body.hub-vol-open { overflow: hidden; }
 .hwl-stappen .check-row input { width: 24px; height: 24px; margin: 0; }
 .hwl-stappen ol { margin: 0 0 4px; padding-left: 1.4em; display: grid; gap: 6px; line-height: 1.45; }
 .hwl-uitleg { margin: 0 0 6px; line-height: 1.45; }
+
+/* ---- 📎 Bijlagen (v79) ---- */
+.bl-list { display: grid; gap: 18px; margin-top: 12px; }
+.bl-groep h3 { margin: 0 0 2px; font-size: 1.05rem; color: #173c39; }
+.bl-aantal { color: #5d736d; font-weight: 500; font-size: .9rem; }
+.bl-uitleg { margin: 0 0 8px; color: #5d736d; font-size: .88rem; }
+.bl-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.bl-tegel { display: grid; align-content: space-between; gap: 6px; min-height: 76px; padding: 12px; text-align: left;
+  border: 1px solid #d4ddd6; border-radius: 12px; background: #fff; color: #173c39; cursor: pointer; }
+.bl-tegel strong { font-size: .98rem; line-height: 1.25; }
+.bl-tegel small { color: #5d736d; }
+.bl-tegel:active { transform: scale(.98); }
+.bl-wik { box-shadow: inset 4px 0 0 #e0812f; }
+.bl-sondes { box-shadow: inset 4px 0 0 #3f8f86; }
+.bl-testkits { box-shadow: inset 4px 0 0 #7b6bb8; }

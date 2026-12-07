@@ -12,15 +12,13 @@
   const notify = (text, label, action) => window.WorkplaceWriting?.notify ? window.WorkplaceWriting.notify(text, label, action) : say(text);
   const iso = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
-  // Zelfde regel als WerkHub: zonder gekozen prioriteit is een taak met deadline binnen 2 dagen urgent.
   function bucket(task) {
     // Een subtaak met een "wordt belangrijk op"-datum staat meteen bij Gepland, net als in WerkHub (v43).
     if (task.taaktype === "subtaak") return task.belangrijk_vanaf ? "belangrijk" : task.prioriteit === "delegeren" ? "urgent" : "wel";
     // Vaste taak (komt elke dag/week/maand terug): op de dag zelf of te laat bij Doen, anders niet in Wat nu.
     if (task.herhaling && task.herhaling !== "eenmalig") return task.deadline && task.deadline <= iso(new Date()) ? "urgent" : "vast";
-    if (task.prioriteit === "urgent" || task.prioriteit === "belangrijk") return task.prioriteit;
-    const soon = iso(new Date(Date.now() + 2 * 864e5));
-    return task.deadline && task.deadline <= soon ? "urgent" : "belangrijk";
+    // Zelfde regel als WerkHub v52: alleen wat je zelf bij Doen zet. Geen automatisch doorschuiven vanuit Gepland.
+    return task.prioriteit === "urgent" ? "urgent" : "belangrijk";
   }
 
   // Vaste taken: zelfde regels als WerkHub v35.

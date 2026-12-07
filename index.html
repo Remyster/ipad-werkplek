@@ -34,6 +34,7 @@
   <script src="./werkbeschrijvingen.js" defer></script>
   <script src="./kluis.js" defer></script>
   <script src="./week.js" defer></script>
+  <script src="./bijlagen.js" defer></script>
   <script src="./lock.js" defer></script>
   <script src="./seizoen.js" data-app="werkplek" data-titel="header h1" defer></script>
 </head>
@@ -56,7 +57,7 @@
   <nav aria-label="Hoofdnavigatie">
     <button data-tab="today" aria-pressed="true">Vandaag</button>
     <button data-tab="writing" aria-pressed="false">Werkmap</button>
-    <button data-tab="hubs" aria-pressed="false">📅 Week</button>
+    <button data-tab="bijlagen" aria-pressed="false">📎 Bijlagen</button>
     <button data-tab="werk" aria-pressed="false">📘 Werkbeschrijvingen</button>
     <button data-tab="kluis" aria-pressed="false">🔐 Kluis</button>
     <button data-tab="ai" aria-pressed="false">Claude &amp; Gemini</button>
@@ -329,19 +330,18 @@
         </div>
       </div>
     </section>
-    <section id="hubs" hidden>
+    <section id="bijlagen" hidden>
       <div class="section-heading">
-        <h2>Je week</h2>
-        <button id="week-refresh" type="button">↻ Ververs</button>
+        <h2>📎 Bijlagen</h2>
+        <button id="bl-add" type="button" class="nu-primary">＋ PDF toevoegen</button>
+        <input id="bl-file" type="file" multiple accept="application/pdf,.pdf" hidden>
       </div>
-      <p id="week-status" role="status">Week laden...</p>
-      <article class="week-ongepland" id="week-ongepland-kaart" hidden>
-        <h3>📌 Belangrijk, maar nog zonder datum</h3>
-        <p class="week-uitleg">Belangrijk betekent: staat in je agenda. Deze nog niet. Plan ze in, of zet ze terug naar Urgent of Wel doen.</p>
-        <ul id="week-ongepland"></ul>
-      </article>
-      <div id="week-list" aria-live="polite"></div>
-      <aside>Afspraken komen uit je Google-agenda's (via WerkHub), taken uit WerkHub. Je ziet de komende 7 dagen. Afvinken en wijzigen doe je in WerkHub of op Vandaag.</aside>
+      <div class="library-bar">
+        <input id="bl-search" type="search" placeholder="🔎 Zoek… bv. zoutzuur, nitraat, LCK 303" autocomplete="off" aria-label="Zoek bijlage">
+      </div>
+      <p id="bl-status" role="status"></p>
+      <div id="bl-list" class="bl-list" aria-live="polite"></div>
+      <aside>WIK's, sondegidsen en testkits. Tik om te lezen. Ze staan afgeschermd (alleen jouw account), ook op je andere apparaten, en werken offline zodra je ze een keer geopend hebt.</aside>
     </section>
     <section id="werk" hidden>
       <div class="section-heading">
