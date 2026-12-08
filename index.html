@@ -35,6 +35,7 @@
   <script src="./kluis.js" defer></script>
   <script src="./week.js" defer></script>
   <script src="./bijlagen.js" defer></script>
+  <script src="./vraag.js" defer></script>
   <script src="./lock.js" defer></script>
   <script src="./seizoen.js" data-app="werkplek" data-titel="header h1" defer></script>
 </head>
@@ -59,7 +60,6 @@
     <button data-tab="writing" aria-pressed="false">Werkmap</button>
     <button data-tab="werk" aria-pressed="false">📘 Werkdocumenten</button>
     <button data-tab="kluis" aria-pressed="false">🔐 Kluis</button>
-    <button data-tab="ai" aria-pressed="false">Claude &amp; Gemini</button>
   </nav>
   <div id="error" role="alert" hidden></div>
   <aside id="update-status" role="status" hidden>Nieuwe appversie beschikbaar. Rond je penstreek af en herlaad de pagina om de update te gebruiken. Je lokale notities blijven bewaard.</aside>
@@ -67,6 +67,21 @@
     <section id="today">
       <p class="eyebrow" id="today-date"></p>
       <h2>Een rustige start</h2>
+      <article id="vraag-card" class="vraag-card" aria-label="Vraag het">
+        <div class="vraag-kop"><span class="eyebrow">💬 VRAAG HET</span><button id="vraag-nieuw" type="button" hidden>＋ Nieuw gesprek</button></div>
+        <div id="vraag-gesprek" class="vraag-gesprek" aria-live="polite" hidden></div>
+        <form id="vraag-form" class="vraag-form">
+          <textarea id="vraag-tekst" rows="2" maxlength="6000" lang="nl" spellcheck="true" autocapitalize="sentences" enterkeyhint="send" aria-label="Je vraag"></textarea>
+          <button id="vraag-verstuur" type="submit" class="nu-primary">Vraag</button>
+        </form>
+        <div id="vraag-modus" class="vraag-modus" role="group" aria-label="Welke AI">
+          <button type="button" data-modus="auto" aria-pressed="true" title="De app kiest: opzoeken bij prijzen, normen en actuele dingen, anders Claude">✨ Kies zelf</button>
+          <button type="button" data-modus="snel" aria-pressed="false" title="Claude: snelle uitleg, hoe zit dit">💬 Snel uitleg</button>
+          <button type="button" data-modus="onderzoek" aria-pressed="false" title="Gemini met Google: zoekt het op, met bronnen">🔎 Uitzoeken met bronnen</button>
+        </div>
+        <p id="vraag-status" class="vraag-status" role="status"></p>
+        <details id="vraag-eerder" class="vraag-eerder" hidden><summary>Eerder gevraagd<span id="vraag-eerder-aantal"></span></summary><ul id="vraag-eerder-lijst"></ul></details>
+      </article>
       <article id="dag-card" class="dag-card" aria-label="Mijn dag">
         <div class="dag-head"><span class="eyebrow">🕒 MIJN DAG</span><span id="dag-samen"></span></div>
         <div id="dag-soort" class="dag-soort" role="group" aria-label="Soort dag"><button type="button" data-soort="thuis" aria-pressed="false">🏠 Thuisdag</button><button type="button" data-soort="admin" aria-pressed="false">📑 Admindag</button><button type="button" data-soort="buiten" aria-pressed="false">🚐 Buitendag</button><button type="button" data-soort="kantoor" aria-pressed="false">🏢 Kantoor</button></div>
@@ -397,28 +412,6 @@
         <div id="kluis-list" class="kluis-list"></div>
       </div>
       <aside>Alles wordt op dit apparaat versleuteld (AES-256) met een sleutel uit je code. In de cloud staat alleen onleesbare tekst, ook de namen. Je code gaat nergens heen. Gaat vanzelf op slot na 5 minuten niks doen, als je naar een ander tabblad gaat of de app een minuut wegklikt. Gekopieerde wachtwoorden haal ik na 30 seconden weer van het klembord. Los van de Kluis in de AI Hub.</aside>
-    </section>
-    <section id="ai" hidden>
-      <h2>AI binnen Werkplek</h2>
-      <p>Een eigen chatpaneel voor Claude, Gemini of OpenRouter, zonder een andere app te openen. Geen ingesloten providerwebsite.</p>
-      <article class="ai-panel">
-        <form id="ai-form">
-          <label for="ai-provider">AI-dienst</label>
-          <select id="ai-provider">
-            <option value="anthropic">Claude (eigen Anthropic API)</option>
-            <option value="gemini">Gemini API</option>
-            <option value="openrouter">OpenRouter</option>
-          </select>
-          <label for="ai-prompt">Je vraag (maximaal 6000 tekens)</label>
-          <textarea id="ai-prompt" maxlength="6000" rows="6" required placeholder="Gebruik alleen openbare of fictieve informatie."></textarea>
-          <label class="finger-option"><input id="ai-consent" type="checkbox" required> Deze vraag bevat uitsluitend openbare of fictieve informatie; ik geef toestemming om haar naar de gekozen AI-dienst te versturen.</label>
-          <button id="ai-send" type="submit">Verstuur vraag</button>
-        </form>
-        <p id="ai-status" role="status">Beveiligde backend en providersecret moeten eerst worden ingesteld. WerkHub-login vereist. Deel geen API-sleutels in deze app.</p>
-        <h3>AI-voorstel</h3>
-        <pre id="ai-answer" aria-live="polite"></pre>
-      </article>
-      <aside>Geen automatische verzending van schriften, PDF's of taken. Deze chat wordt niet bewaard. Bij Schrijven kun je bewust peninkt selecteren voor Gemini-herkenning en gecontroleerde tekst lokaal toevoegen. De AI-dienst kan eigen bewaartermijnen hanteren.</aside>
     </section>
   </main>
   <dialog id="writing-ai-dialog" aria-labelledby="writing-ai-heading">

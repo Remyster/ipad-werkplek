@@ -686,3 +686,38 @@ body.hub-vol-open { overflow: hidden; }
 .wb-card.bl-wik { box-shadow: inset 4px 0 0 #e0812f; }
 .wb-card.bl-sondes { box-shadow: inset 4px 0 0 #3f8f86; }
 .wb-card.bl-testkits { box-shadow: inset 4px 0 0 #7b6bb8; }
+
+/* ---- 💬 Vraag het (v83) ---- */
+.vraag-card { display: grid; gap: 10px; padding: 16px; margin-bottom: 16px; border: 1px solid #c9d7d0; border-radius: 16px; background: #fff;
+  box-shadow: 0 4px 16px rgb(23 60 57 / 8%); }
+.vraag-kop { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.vraag-kop button { padding: 6px 12px; font-size: .9rem; }
+.vraag-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.vraag-form textarea { min-height: 56px; font-size: 1.05rem; resize: vertical; }
+.vraag-form .nu-primary { min-height: 56px; padding: 0 22px; font-size: 1.05rem; }
+.vraag-modus { display: flex; flex-wrap: wrap; gap: 6px; }
+.vraag-modus button { padding: 6px 12px; font-size: .88rem; border-radius: 999px; }
+.vraag-modus button[aria-pressed="true"] { background: #173c39; color: #fff; border-color: #173c39; }
+.vraag-status { margin: 0; color: #5d736d; font-size: .9rem; min-height: 0; }
+.vraag-status:empty { display: none; }
+.vraag-gesprek { display: grid; gap: 12px; max-height: 60vh; overflow-y: auto; }
+.vraag-beurt { display: grid; gap: 6px; }
+.vraag-ik { justify-self: end; max-width: 85%; margin: 0; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: #e4efe9; color: #173c39; white-space: pre-wrap; }
+.vraag-antwoord { padding: 10px 14px; border-radius: 14px 14px 14px 4px; background: #f6f8f7; border: 1px solid #dde5e1; line-height: 1.45; }
+.vraag-antwoord p, .vraag-antwoord ul { margin: 6px 0; }
+.vraag-antwoord ul { padding-left: 20px; }
+.vraag-antwoord h4 { margin: 8px 0 4px; }
+.vraag-door { display: block; color: #5d736d; font-size: .78rem; }
+.vraag-fout { color: #a33a1f; }
+.vraag-wacht { color: #5d736d; animation: vraagPuls 1.2s ease-in-out infinite; }
+@keyframes vraagPuls { 50% { opacity: .35; } }
+.vraag-bronnen { margin: 4px 0 0; padding-left: 20px; font-size: .88rem; }
+.vraag-bronnen a { overflow-wrap: anywhere; }
+.vraag-acties { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.vraag-acties button { padding: 6px 10px; font-size: .88rem; }
+.vraag-eerder summary { cursor: pointer; color: #4d6660; font-size: .92rem; }
+.vraag-eerder ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.vraag-eerder li { display: flex; gap: 8px; align-items: center; }
+.vraag-eerder-knop { flex: 1; text-align: left; padding: 6px 10px; font-size: .9rem; }
+.vraag-eerder li small { color: #5d736d; }
+@media (max-width: 560px) { .vraag-form { grid-template-columns: 1fr; } .vraag-form .nu-primary { min-height: 44px; } }

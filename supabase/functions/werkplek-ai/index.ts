@@ -17,10 +17,23 @@
 //
 // v12: taak "dictation" (inspreken): een WAV-opname wordt door Gemini uitgeschreven.
 //      Afbeeldingen voor board-question werden eerder ten onrechte als te groot geweigerd.
+// v14: tekstvragen kennen een "mode": "snel" (Claude, kort en praktisch) of "onderzoek"
+//      (Gemini met Google Search, met bronnen). Plus "history": de vorige vragen en antwoorden
+//      van hetzelfde gesprek (max 6 beurten), zodat je kunt doorvragen. Zonder mode: oud gedrag.
 
 var PROVIDERS = ["anthropic", "gemini", "openrouter"];
 var PROMPT_LIMIT = 6000;
-var MAX_TEXT_BODY_BYTES = 20000;
+var MAX_TEXT_BODY_BYTES = 60000;
+var MODES = ["snel", "onderzoek"];
+var HISTORY_TURNS = 6;
+var HISTORY_CHARS = 24000;
+var VRAAG_SYSTEM = "Je beantwoordt vragen van Remy, operator bij drinkwaterbedrijf PWN (Innovatie Drinkwatercentrum: UF, RO, DWAT/AKF, LWS-helofytenfilters, Hach-sondes, monstername). " +
+  "Antwoord in het Nederlands, kort en praktisch: eerst het antwoord in één of twee zinnen, daarna hooguit een paar korte punten. " +
+  "Geen inleiding, geen herhaling van de vraag. Weet je iets niet zeker, zeg dat dan in één zin in plaats van te gokken. " +
+  "Gaat het over veiligheid (chemicaliën, elektra, besloten ruimtes), noem dan dat de WIK, het VIB/SDS of de lokale procedure leidend is. " +
+  "Geen gedachtestreepjes (—). Gewone tekst; **vet** en '- ' opsommingen mogen.";
+var ONDERZOEK_EXTRA = " Zoek het op met Google Search en baseer je op wat je vindt. Noem bij getallen, prijzen, normen en regels waar het vandaan komt. " +
+  "Spreken bronnen elkaar tegen, zeg dat.";
 var MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 var MAX_AUDIO_BYTES = 6 * 1024 * 1024;
 var MAX_BODY_BYTES = 9 * 1024 * 1024;
@@ -130,7 +143,25 @@ function parseRequestBody(text) {
     return { provider: "gemini", prompt: prompt, image: validateImage(data.image) };
   }
   if (new TextEncoder().encode(text).length > MAX_TEXT_BODY_BYTES) throw new Error("Text request body too large");
+  if (data.mode !== undefined) {
+    if (MODES.indexOf(data.mode) === -1) throw new Error("Unsupported mode");
+    return { provider: data.mode === "onderzoek" ? "gemini" : "anthropic", mode: data.mode,
+      prompt: validatePromptText(data.prompt), history: validateHistory(data.history) };
+  }
   return { provider: validateProvider(data.provider), prompt: validatePromptText(data.prompt) };
+}
+
+function validateHistory(value) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw new Error("History must be an array");
+  var turns = value.slice(-HISTORY_TURNS * 2).map(function (turn) {
+    if (!turn || (turn.role !== "user" && turn.role !== "assistant") || typeof turn.text !== "string") throw new Error("Invalid history turn");
+    return { role: turn.role, text: turn.text.slice(0, 8000) };
+  });
+  var total = turns.reduce(function (sum, turn) { return sum + turn.text.length; }, 0);
+  while (total > HISTORY_CHARS && turns.length) total -= turns.shift().text.length;
+  while (turns.length && turns[0].role !== "user") turns.shift();
+  return turns;
 }
 
 function base64Bytes(data) {
@@ -299,6 +330,61 @@ async function callOpenRouter(env, prompt, appOrigin, request) {
   return firstOpenRouterText(await response.json());
 }
 
+async function callAnthropicVraag(env, prompt, history, request) {
+  var apiKey = requireEnv(env, "ANTHROPIC_API_KEY");
+  var model = requireEnv(env, "ANTHROPIC_MODEL");
+  var messages = history.map(function (turn) { return { role: turn.role, content: turn.text }; });
+  messages.push({ role: "user", content: prompt });
+  var response = await withTimeout(function (signal) {
+    return request("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      signal: signal,
+      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: model, max_tokens: 2048, system: VRAAG_SYSTEM, messages: messages })
+    });
+  }, 40000);
+  if (!response.ok) throw new ProviderFailure("HTTP_ERROR", response.status);
+  return { answer: firstAnthropicText(await response.json()), sources: [] };
+}
+
+async function callGeminiOnderzoek(env, prompt, history, request) {
+  var apiKey = requireEnv(env, "GEMINI_API_KEY");
+  var model = requireEnv(env, "GEMINI_MODEL");
+  var url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+  var contents = history.map(function (turn) { return { role: turn.role === "assistant" ? "model" : "user", parts: [{ text: turn.text }] }; });
+  contents.push({ role: "user", parts: [{ text: prompt }] });
+  var config = { maxOutputTokens: 4096 };
+  if (model.indexOf("gemini-2.5") === 0) config.thinkingConfig = { thinkingBudget: 1024 };
+  return withTimeout(async function (signal) {
+    var response = await request(url, {
+      method: "POST",
+      signal: signal,
+      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: VRAAG_SYSTEM + ONDERZOEK_EXTRA }] },
+        contents: contents, tools: [{ google_search: {} }], generationConfig: config })
+    });
+    if (!response.ok) throw await geminiHttpFailure(response);
+    var payload;
+    try { payload = await response.json(); }
+    catch (error) {
+      if (error && error.name === "AbortError") throw error;
+      throw new ProviderFailure("INVALID_JSON", response.status);
+    }
+    var answer = firstGeminiText(payload);
+    var chunks = payload && payload.candidates && payload.candidates[0] && payload.candidates[0].groundingMetadata &&
+      payload.candidates[0].groundingMetadata.groundingChunks || [];
+    var seen = {};
+    var sources = [];
+    chunks.forEach(function (chunk) {
+      var web = chunk && chunk.web;
+      if (!web || typeof web.uri !== "string" || !/^https:\/\//.test(web.uri) || seen[web.uri]) return;
+      seen[web.uri] = true;
+      sources.push({ title: String(web.title || web.uri).slice(0, 200), url: web.uri });
+    });
+    return { answer: answer, sources: sources.slice(0, 8) };
+  }, 55000);
+}
+
 async function callProvider(provider, env, prompt, appOrigin, request, media) {
   if (provider === "anthropic") return callAnthropic(env, prompt, request);
   if (provider === "gemini") return callGemini(env, prompt, request, media);
@@ -399,6 +485,12 @@ function createHandler(env, deps) {
     }
 
     try {
+      if (body.mode) {
+        var result = body.mode === "onderzoek"
+          ? await callGeminiOnderzoek(env, body.prompt, body.history, request)
+          : await callAnthropicVraag(env, body.prompt, body.history, request);
+        return jsonResponse(200, { answer: result.answer, sources: result.sources, mode: body.mode }, appOrigin);
+      }
       var answer = await callProvider(body.provider, env, body.prompt, appOrigin, request, body.image);
       return jsonResponse(200, { answer: answer }, appOrigin);
     } catch (error) {
