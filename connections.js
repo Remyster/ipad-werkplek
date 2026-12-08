@@ -152,44 +152,47 @@
   }
   window.WorkplaceConnections.calendarUrl = calendarUrl;
   const CALENDAR_KEY = "remy-ipad-calendar-settings";
+  // v85: de agendakaart staat niet meer op Vandaag. De opgeslagen instellingen blijven bewaard.
   const calendar = document.getElementById("calendar-frame");
-  const calendarFields = ["calendar-name", "calendar-id", "calendar-name-private", "calendar-id-private"];
-  function readCalendarSettings() {
-    try {
-      const value = JSON.parse(localStorage.getItem(CALENDAR_KEY) || "null");
-      return value && typeof value === "object" ? value : {};
-    } catch (error) {
-      return {};
+  if (calendar) {
+    const calendarFields = ["calendar-name", "calendar-id", "calendar-name-private", "calendar-id-private"];
+    function readCalendarSettings() {
+      try {
+        const value = JSON.parse(localStorage.getItem(CALENDAR_KEY) || "null");
+        return value && typeof value === "object" ? value : {};
+      } catch (error) {
+        return {};
+      }
     }
-  }
-  function saveCalendarSettings() {
-    const settings = Object.fromEntries(calendarFields.map(id => [id, document.getElementById(id).value.trim()]));
-    localStorage.setItem(CALENDAR_KEY, JSON.stringify(settings));
-    return settings;
-  }
-  const savedCalendar = readCalendarSettings();
-  for (const id of calendarFields) document.getElementById(id).value = savedCalendar[id] || "";
-  document.getElementById("show-calendar").addEventListener("click", () => {
-    try {
-      const settings = saveCalendarSettings();
-      calendar.src = calendarUrl(settings["calendar-id"], settings["calendar-id-private"]);
-      calendar.hidden = false;
-      const names = [settings["calendar-name"], settings["calendar-name-private"]].filter(Boolean).join(" en ");
-      document.getElementById("calendar-status").textContent = `${names || "Agenda"} opgeslagen en geopend. Een leeg of geblokkeerd paneel vraagt om Google-login/toestemming.`;
-    } catch (error) { document.getElementById("calendar-status").textContent = error.message; }
-  });
-  for (const id of calendarFields) document.getElementById(id).addEventListener("change", saveCalendarSettings);
-  document.getElementById("hide-calendar").addEventListener("click", () => {
-    calendar.hidden = true;
-    calendar.removeAttribute("src");
-  });
-  if (savedCalendar["calendar-id"] && localStorage.getItem("remy-ipad-old-calendar") === "1") {
-    try {
-      calendar.src = calendarUrl(savedCalendar["calendar-id"], savedCalendar["calendar-id-private"]);
-      calendar.hidden = false;
-      document.getElementById("calendar-status").textContent = `${savedCalendar["calendar-name"] || "Opgeslagen agenda"} automatisch geopend.`;
-    } catch (error) {
-      document.getElementById("calendar-status").textContent = error.message;
+    function saveCalendarSettings() {
+      const settings = Object.fromEntries(calendarFields.map(id => [id, document.getElementById(id).value.trim()]));
+      localStorage.setItem(CALENDAR_KEY, JSON.stringify(settings));
+      return settings;
+    }
+    const savedCalendar = readCalendarSettings();
+    for (const id of calendarFields) document.getElementById(id).value = savedCalendar[id] || "";
+    document.getElementById("show-calendar").addEventListener("click", () => {
+      try {
+        const settings = saveCalendarSettings();
+        calendar.src = calendarUrl(settings["calendar-id"], settings["calendar-id-private"]);
+        calendar.hidden = false;
+        const names = [settings["calendar-name"], settings["calendar-name-private"]].filter(Boolean).join(" en ");
+        document.getElementById("calendar-status").textContent = `${names || "Agenda"} opgeslagen en geopend. Een leeg of geblokkeerd paneel vraagt om Google-login/toestemming.`;
+      } catch (error) { document.getElementById("calendar-status").textContent = error.message; }
+    });
+    for (const id of calendarFields) document.getElementById(id).addEventListener("change", saveCalendarSettings);
+    document.getElementById("hide-calendar").addEventListener("click", () => {
+      calendar.hidden = true;
+      calendar.removeAttribute("src");
+    });
+    if (savedCalendar["calendar-id"] && localStorage.getItem("remy-ipad-old-calendar") === "1") {
+      try {
+        calendar.src = calendarUrl(savedCalendar["calendar-id"], savedCalendar["calendar-id-private"]);
+        calendar.hidden = false;
+        document.getElementById("calendar-status").textContent = `${savedCalendar["calendar-name"] || "Opgeslagen agenda"} automatisch geopend.`;
+      } catch (error) {
+        document.getElementById("calendar-status").textContent = error.message;
+      }
     }
   }
 })();

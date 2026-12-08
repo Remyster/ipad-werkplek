@@ -74,23 +74,24 @@ html.app-in-frame .app-wissel{display:none}
   <aside id="update-status" role="status" hidden>Nieuwe appversie beschikbaar. Rond je penstreek af en herlaad de pagina om de update te gebruiken. Je lokale notities blijven bewaard.</aside>
   <main>
     <section id="today">
-      <p class="eyebrow" id="today-date"></p>
-      <h2>Een rustige start</h2>
-      <article id="vraag-card" class="vraag-card" aria-label="Vraag het">
-        <div class="vraag-kop"><span class="eyebrow">💬 VRAAG HET</span><button id="vraag-nieuw" type="button" hidden>＋ Nieuw gesprek</button></div>
+      <article id="vraag-card" class="vraag-card vraag-rij" aria-label="Vraag het">
+        <div class="vraag-kop"><button id="vraag-nieuw" type="button" hidden>＋ Nieuw gesprek</button></div>
         <div id="vraag-gesprek" class="vraag-gesprek" aria-live="polite" hidden></div>
         <form id="vraag-form" class="vraag-form">
-          <textarea id="vraag-tekst" rows="2" maxlength="6000" lang="nl" spellcheck="true" autocapitalize="sentences" enterkeyhint="send" aria-label="Je vraag"></textarea>
+          <span class="vraag-ico" aria-hidden="true">💬</span>
+          <textarea id="vraag-tekst" rows="1" maxlength="6000" lang="nl" spellcheck="true" autocapitalize="sentences" enterkeyhint="send" aria-label="Je vraag"></textarea>
+          <div id="vraag-modus" class="vraag-modus" role="group" aria-label="Welke AI">
+            <button type="button" data-modus="auto" aria-pressed="true" title="De app kiest: opzoeken bij prijzen, normen en actuele dingen, anders Claude">✨ Auto</button>
+            <button type="button" data-modus="snel" aria-pressed="false" title="Claude: snelle uitleg, hoe zit dit">💬 Snel</button>
+            <button type="button" data-modus="onderzoek" aria-pressed="false" title="Gemini met Google: zoekt het op, met bronnen">🔎 Zoek op</button>
+          </div>
           <button id="vraag-verstuur" type="submit" class="nu-primary">Vraag</button>
         </form>
-        <div id="vraag-modus" class="vraag-modus" role="group" aria-label="Welke AI">
-          <button type="button" data-modus="auto" aria-pressed="true" title="De app kiest: opzoeken bij prijzen, normen en actuele dingen, anders Claude">✨ Kies zelf</button>
-          <button type="button" data-modus="snel" aria-pressed="false" title="Claude: snelle uitleg, hoe zit dit">💬 Snel uitleg</button>
-          <button type="button" data-modus="onderzoek" aria-pressed="false" title="Gemini met Google: zoekt het op, met bronnen">🔎 Uitzoeken met bronnen</button>
-        </div>
         <p id="vraag-status" class="vraag-status" role="status"></p>
         <details id="vraag-eerder" class="vraag-eerder" hidden><summary>Eerder gevraagd<span id="vraag-eerder-aantal"></span></summary><ul id="vraag-eerder-lijst"></ul></details>
       </article>
+      <p class="eyebrow" id="today-date"></p>
+      <h2>Een rustige start</h2>
       <article id="dag-card" class="dag-card" aria-label="Mijn dag">
         <div class="dag-head"><span class="eyebrow">🕒 MIJN DAG</span><span id="dag-samen"></span></div>
         <div id="dag-soort" class="dag-soort" role="group" aria-label="Soort dag"><button type="button" data-soort="thuis" aria-pressed="false">🏠 Thuisdag</button><button type="button" data-soort="admin" aria-pressed="false">📑 Admindag</button><button type="button" data-soort="buiten" aria-pressed="false">🚐 Buitendag</button><button type="button" data-soort="kantoor" aria-pressed="false">🏢 Kantoor</button></div>
@@ -112,6 +113,16 @@ html.app-in-frame .app-wissel{display:none}
         </form>
         <p id="dag-status" class="dag-status" role="status"></p>
       </article>
+      <article id="nu-card" class="nu-card" aria-label="Prioriteiten">
+        <div class="nu-head"><span class="eyebrow">WAT NU</span><span id="nu-status" role="status"></span><button id="nu-refresh" type="button" title="Ververs" aria-label="Ververs">↻</button></div>
+        <div class="prio-grid">
+          <section class="prio prio-urgent"><h3>🔥 Doen <small>urgent + belangrijk: nu</small></h3><ul id="prio-urgent"></ul></section>
+          <section class="prio prio-belangrijk"><h3>📌 Gepland <small>belangrijk: staat in je agenda</small></h3><ul id="prio-belangrijk"></ul></section>
+          <section class="prio prio-ontleden"><h3>🪓 Ontleden <small>grote klus? hak hem in kleine stappen</small></h3><ul id="prio-ontleden"></ul></section>
+          <section class="prio prio-wel"><h3>🧩 Rest <small>niet urgent, niet belangrijk: tussendoor</small></h3><ul id="prio-wel"></ul></section>
+        </div>
+        <p id="prio-wacht" class="prio-wacht" hidden></p>
+      </article>
       <article id="thuis-card" class="thuis-card" aria-label="Uit je AI Hub">
         <div class="thuis-head"><span class="eyebrow">🏠 UIT JE AI HUB</span><span id="thuis-samen"></span><a class="thuis-open" href="https://remyster.github.io/ai-hub-remy/">→ AI Hub</a></div>
         <ul id="thuis-lijst" class="thuis-lijst"></ul>
@@ -124,44 +135,6 @@ html.app-in-frame .app-wissel{display:none}
       <div id="lmra-card" class="lmra-card lmra-knop" aria-label="LMRA">
         <button id="lmra-card-new" type="button" class="lmra-hoofd">⚡ LMRA <small id="lmra-card-status">Laden…</small></button>
         <button id="lmra-card-open" type="button">Laatste</button><button id="tra-card-open" type="button">📋 TRA</button><button id="lmra-card-archive" type="button">📚 Archief</button>
-      </div>
-      <article id="nu-card" class="nu-card" aria-label="Prioriteiten">
-        <div class="nu-head"><span class="eyebrow">WAT NU</span><span id="nu-status" role="status"></span><button id="nu-refresh" type="button" title="Ververs" aria-label="Ververs">↻</button></div>
-        <div class="prio-grid">
-          <section class="prio prio-urgent"><h3>🔥 Doen <small>urgent + belangrijk: nu</small></h3><ul id="prio-urgent"></ul></section>
-          <section class="prio prio-belangrijk"><h3>📌 Gepland <small>belangrijk: staat in je agenda</small></h3><ul id="prio-belangrijk"></ul></section>
-          <section class="prio prio-ontleden"><h3>🪓 Ontleden <small>grote klus? hak hem in kleine stappen</small></h3><ul id="prio-ontleden"></ul></section>
-          <section class="prio prio-wel"><h3>🧩 Rest <small>niet urgent, niet belangrijk: tussendoor</small></h3><ul id="prio-wel"></ul></section>
-        </div>
-        <p id="prio-wacht" class="prio-wacht" hidden></p>
-      </article>
-      <div class="cards">
-        <article>
-          <h3>Werk en priveagenda</h3>
-          <div class="panel-actions" aria-label="Agenda-acties">
-            <button id="agenda-refresh" type="button">Ververs agenda</button>
-            <a class="action" href="https://calendar.google.com/" target="_blank" rel="noopener noreferrer">Google Calendar openen</a>
-          </div>
-          <p id="agenda-status" role="status">Agenda laden...</p>
-          <div id="agenda-list" aria-live="polite"></div>
-          <details>
-            <summary>Oude Google-widget (cookies, werkt niet altijd in Safari)</summary>
-            <div class="panel-actions">
-              <button id="show-calendar">Toon oude widget</button>
-              <button id="hide-calendar">Weg</button>
-            </div>
-            <p id="calendar-status" role="status">Alleen als reserve.</p>
-            <iframe id="calendar-frame" title="Google Agenda widget" hidden referrerpolicy="no-referrer"></iframe>
-            <label for="calendar-name">Naam werkagenda</label>
-            <input id="calendar-name" placeholder="Bijvoorbeeld PWN werkagenda">
-            <label for="calendar-id">Google agenda-ID (geen geheime ICS-link)</label>
-            <input id="calendar-id" placeholder="Agenda-ID uit Google Calendar instellingen">
-            <label for="calendar-name-private">Naam tweede agenda (optioneel)</label>
-            <input id="calendar-name-private" placeholder="Bijvoorbeeld Prive">
-            <label for="calendar-id-private">Tweede agenda-ID (optioneel, bijvoorbeeld prive)</label>
-            <input id="calendar-id-private" placeholder="Optionele tweede agenda-ID">
-          </details>
-        </article>
       </div>
       <div class="hub-keuze" role="group" aria-label="Welke hub tonen">
         <button type="button" data-hub="werkhub" aria-pressed="true">🔧 WerkHub</button>

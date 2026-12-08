@@ -738,3 +738,19 @@ body.hub-vol-open { overflow: hidden; }
 .thuis-dump input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid rgba(128,128,128,.35);font:inherit;background:transparent;color:inherit}
 .thuis-dump button{padding:10px 16px;border-radius:12px;border:none;font:inherit;font-weight:600;cursor:pointer;background:#f4c96b;color:#1d2b28;min-height:42px}
 .thuis-status{margin:6px 0 0;font-size:.88em;opacity:.8;min-height:0}
+
+/* v85: 💬 Vraag het als compacte rij direct onder de tabs */
+.vraag-card.vraag-rij { gap: 8px; padding: 8px 10px; margin-bottom: 14px; border-radius: 14px; }
+.vraag-rij .vraag-kop { justify-content: flex-end; }
+.vraag-rij .vraag-kop:has(> #vraag-nieuw[hidden]) { display: none; }
+.vraag-rij .vraag-form { grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px; }
+.vraag-rij .vraag-ico { font-size: 1.2rem; padding-left: 4px; }
+.vraag-rij .vraag-form textarea { min-height: 40px; height: 40px; padding: 9px 12px; font-size: 1rem; resize: none; overflow-y: auto; line-height: 1.35; }
+.vraag-rij .vraag-form .nu-primary { min-height: 40px; padding: 0 18px; font-size: 1rem; }
+.vraag-rij .vraag-modus { flex-wrap: nowrap; gap: 4px; }
+.vraag-rij .vraag-modus button { padding: 5px 9px; font-size: .82rem; white-space: nowrap; }
+.vraag-rij .vraag-eerder summary { font-size: .85rem; }
+@media (max-width: 760px) {
+  .vraag-rij .vraag-form { grid-template-columns: auto 1fr auto; }
+  .vraag-rij .vraag-modus { grid-column: 1 / -1; order: 5; }
+}

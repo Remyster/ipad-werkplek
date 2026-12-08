@@ -201,6 +201,10 @@
   }
 
   $("vraag-form").addEventListener("submit", event => { event.preventDefault(); vraag($("vraag-tekst").value); });
+  // Eén regel hoog, groeit mee als je meer typt (v85: compacte rij onder de tabs).
+  const groei = () => { const t = $("vraag-tekst"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 180) + "px"; };
+  $("vraag-tekst").addEventListener("input", groei);
+  $("vraag-form").addEventListener("submit", () => setTimeout(groei, 0));
   $("vraag-tekst").addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); vraag($("vraag-tekst").value); }
   });
