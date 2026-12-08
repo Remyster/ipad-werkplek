@@ -5,6 +5,23 @@
   // en alles staat vanzelf op je andere apparaten.
   const $ = id => document.getElementById(id);
   const FOLDER = "Werkbeschrijvingen";
+  // v82: één tab voor werkbeschrijvingen én bijlagen (WIK's, sondes, testkits uit map "Bijlagen", zie bijlagen.js).
+  const BIJLAGEN = "Bijlagen";
+  const GROEPEN = [
+    ["werk", "📘 Werkbeschrijvingen", ""],
+    ["wik", "⚠️ Chemicaliën (WIK)", "Gevaren, bescherming, eerste hulp, morsen."],
+    ["sondes", "🔬 Sondes (Hach Intellical)", "Kalibreren, controleren, opslag en wat je moet kopen."],
+    ["testkits", "🧪 Testkits", "Hach LCK-reagentia: gevaren per kit."],
+    ["overig", "📎 Overig", ""]
+  ];
+  function groepVan(item) {
+    if (item.folderTitle !== BIJLAGEN) return "werk";
+    const n = norm(item.name);
+    if (/^wik\b/.test(n)) return "wik";
+    if (/testkit|\blck\b/.test(n)) return "testkits";
+    if (/sonde|\bise|ldo|phc|mtc|intellical/.test(n)) return "sondes";
+    return "overig";
+  }
   const RECENT_KEY = "remy-ipad-wb-recent";
   const W = () => window.WorkplaceWriting;
   const L = () => window.WorkplaceLibrary;
@@ -83,7 +100,7 @@
     const all = $("wb-all").checked;
     const query = norm($("wb-search").value.trim());
     const seen = recent();
-    return [...W().libraryList().filter(item => all || item.folderTitle === FOLDER), ...office]
+    return [...W().libraryList().filter(item => all || item.folderTitle === FOLDER || item.folderTitle === BIJLAGEN), ...office]
       .filter(item => !query || norm(item.name).includes(query))
       .sort((a, b) => (seen[b.id] || 0) - (seen[a.id] || 0) || (b.addedAt || 0) - (a.addedAt || 0));
   }
@@ -94,19 +111,22 @@
     const found = items();
     if (!found.length) {
       list.replaceChildren(Object.assign(document.createElement("p"), { className: "smart-empty",
-        textContent: $("wb-search").value.trim() ? "Niets gevonden." : "Nog geen werkbeschrijvingen. Tik op ＋ PDF / PowerPoint toevoegen." }));
+        textContent: $("wb-search").value.trim() ? "Niets gevonden." : "Nog leeg. Tik op ＋ PDF / PowerPoint toevoegen." }));
       return;
     }
     const seen = recent();
-    list.replaceChildren(...found.map(item => {
+    const kaart = item => {
       const card = document.createElement("article");
       card.className = "wb-card";
       const open = Object.assign(document.createElement("button"), { type: "button", className: "wb-open", title: "Lezen" });
       const kind = item.office ? OFFICE[extOf(item.name)] : null;
       open.append(Object.assign(document.createElement("span"), { className: "wb-icon", textContent: kind ? kind[1] : "📘" }));
       const text = document.createElement("span");
-      text.append(Object.assign(document.createElement("strong"), { textContent: item.name.replace(/\.pdf$/i, "") }));
-      const meta = [kind ? `${kind[2]} · opent in je ${kind[2]}-app` : "", item.pages ? `${item.pages} pagina's` : "", item.folderTitle && item.folderTitle !== FOLDER ? item.folderTitle : "",
+      const groep = groepVan(item);
+      if (groep !== "werk") card.classList.add(`bl-${groep}`);
+      open.firstChild.textContent = kind ? kind[1] : { wik: "⚠️", sondes: "🔬", testkits: "🧪", overig: "📎" }[groep] || "📘";
+      text.append(Object.assign(document.createElement("strong"), { textContent: item.name.replace(/\.pdf$/i, "").replace(/^WIK\s+/i, "") }));
+      const meta = [kind ? `${kind[2]} · opent in je ${kind[2]}-app` : "", item.pages ? `${item.pages} pagina's` : "", item.folderTitle && item.folderTitle !== FOLDER && item.folderTitle !== BIJLAGEN ? item.folderTitle : "",
         seen[item.id] ? `gelezen ${new Date(seen[item.id]).toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}` : ""].filter(Boolean).join(" · ");
       text.append(Object.assign(document.createElement("small"), { textContent: meta }));
       open.append(text);
@@ -123,7 +143,18 @@
       });
       card.append(open, notes);
       return card;
-    }));
+    };
+    const blokken = [];
+    for (const [key, titel, uitleg] of GROEPEN) {
+      const hier = found.filter(item => (item.office ? "werk" : groepVan(item)) === key);
+      if (!hier.length) continue;
+      const kop = Object.assign(document.createElement("h3"), { className: "wb-groep", textContent: titel });
+      kop.append(Object.assign(document.createElement("span"), { className: "bl-aantal", textContent: ` ${hier.length}` }));
+      blokken.push(kop);
+      if (uitleg) blokken.push(Object.assign(document.createElement("p"), { className: "bl-uitleg", textContent: uitleg }));
+      blokken.push(...hier.map(kaart));
+    }
+    list.replaceChildren(...blokken);
   }
 
   async function add(files) {

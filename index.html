@@ -57,8 +57,7 @@
   <nav aria-label="Hoofdnavigatie">
     <button data-tab="today" aria-pressed="true">Vandaag</button>
     <button data-tab="writing" aria-pressed="false">Werkmap</button>
-    <button data-tab="bijlagen" aria-pressed="false">📎 Bijlagen</button>
-    <button data-tab="werk" aria-pressed="false">📘 Werkbeschrijvingen</button>
+    <button data-tab="werk" aria-pressed="false">📘 Werkdocumenten</button>
     <button data-tab="kluis" aria-pressed="false">🔐 Kluis</button>
     <button data-tab="ai" aria-pressed="false">Claude &amp; Gemini</button>
   </nav>
@@ -330,32 +329,19 @@
         </div>
       </div>
     </section>
-    <section id="bijlagen" hidden>
-      <div class="section-heading">
-        <h2>📎 Bijlagen</h2>
-        <button id="bl-add" type="button" class="nu-primary">＋ PDF toevoegen</button>
-        <input id="bl-file" type="file" multiple accept="application/pdf,.pdf" hidden>
-      </div>
-      <div class="library-bar">
-        <input id="bl-search" type="search" placeholder="🔎 Zoek… bv. zoutzuur, nitraat, LCK 303" autocomplete="off" aria-label="Zoek bijlage">
-      </div>
-      <p id="bl-status" role="status"></p>
-      <div id="bl-list" class="bl-list" aria-live="polite"></div>
-      <aside>WIK's, sondegidsen en testkits. Tik om te lezen. Ze staan afgeschermd (alleen jouw account), ook op je andere apparaten, en werken offline zodra je ze een keer geopend hebt.</aside>
-    </section>
     <section id="werk" hidden>
       <div class="section-heading">
-        <h2>📘 Werkbeschrijvingen</h2>
+        <h2>📘 Werkdocumenten</h2>
         <button id="wb-add" type="button" class="nu-primary">＋ PDF / PowerPoint toevoegen</button>
         <input id="wb-file" type="file" multiple accept="application/pdf,.pdf,.pptx,.ppt,.docx,.doc,.xlsx,.xls,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint" hidden>
       </div>
       <div class="library-bar">
-        <input id="wb-search" type="search" placeholder="🔎 Zoek werkbeschrijving…" autocomplete="off" aria-label="Zoek werkbeschrijving">
+        <input id="wb-search" type="search" placeholder="🔎 Zoek… bv. zoutzuur, nitraat, werkbeschrijving" autocomplete="off" aria-label="Zoek werkbeschrijving">
         <label class="finger-option"><input id="wb-all" type="checkbox"> Ook mijn andere PDF's</label>
       </div>
       <p id="wb-status" role="status"></p>
       <div id="wb-list" class="wb-list"></div>
-      <aside>Tik op een werkbeschrijving om hem te lezen; ✏️ opent een PDF als schrift om erop te schrijven. PowerPoint, Word en Excel openen in de app van je iPad of telefoon (PowerPoint, Keynote of voorvertoning). Alles staat vanzelf op je andere apparaten en werkt ook offline zodra hij een keer geopend is.</aside>
+      <aside>Werkbeschrijvingen, WIK's, sondegidsen en testkits op één plek. Tik om te lezen; ✏️ opent een PDF als schrift om erop te schrijven. PowerPoint, Word en Excel openen in de app van je iPad of telefoon (PowerPoint, Keynote of voorvertoning). Alles staat vanzelf op je andere apparaten en werkt ook offline zodra hij een keer geopend is.</aside>
     </section>
     <section id="kluis" hidden>
       <div class="section-heading"><h2>🔐 Kluis</h2></div>

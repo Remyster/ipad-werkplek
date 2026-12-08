@@ -679,3 +679,10 @@ body.hub-vol-open { overflow: hidden; }
 .bl-wik { box-shadow: inset 4px 0 0 #e0812f; }
 .bl-sondes { box-shadow: inset 4px 0 0 #3f8f86; }
 .bl-testkits { box-shadow: inset 4px 0 0 #7b6bb8; }
+.wb-groep, #wb-list .bl-uitleg { grid-column: 1 / -1; }
+.wb-groep { margin: 14px 0 0; font-size: 1.05rem; color: #173c39; }
+.wb-groep:first-child { margin-top: 0; }
+#wb-list .bl-uitleg { margin: -4px 0 2px; }
+.wb-card.bl-wik { box-shadow: inset 4px 0 0 #e0812f; }
+.wb-card.bl-sondes { box-shadow: inset 4px 0 0 #3f8f86; }
+.wb-card.bl-testkits { box-shadow: inset 4px 0 0 #7b6bb8; }
