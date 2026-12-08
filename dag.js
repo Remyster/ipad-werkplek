@@ -25,19 +25,67 @@
   const leesTimer = () => { try { return JSON.parse(localStorage.getItem(TIMER) || "null"); } catch (e) { return null; } };
   const schrijfTimer = () => { try { timer ? localStorage.setItem(TIMER, JSON.stringify(timer)) : localStorage.removeItem(TIMER); } catch (e) { /* */ } };
 
+  // Sync tussen apparaten (v81): elk item heeft een eigen tijdstempel (t). Bij elk ophalen en vóór elk
+  // wegschrijven worden lokaal en cloud per item samengevoegd; de nieuwste versie van een item wint.
+  // Weghalen is een markering (weg: true), anders zou een ander apparaat hem terugzetten.
+  const nu = () => Date.now();
+  const raak = item => { item.t = nu(); return item; };
+  const zichtbaar = item => !item.weg;
+  function voegSamen(lokaal, cloud) {
+    const perId = new Map();
+    for (const item of cloud || []) perId.set(item.id, item);
+    const uit = [];
+    for (const item of lokaal || []) {
+      const ander = perId.get(item.id);
+      uit.push(ander && (Number(ander.t) || 0) > (Number(item.t) || 0) ? ander : item);
+      perId.delete(item.id);
+    }
+    for (const item of cloud || []) if (perId.has(item.id)) uit.push(item);
+    return uit;
+  }
+  const vingerafdruk = d => JSON.stringify([d.items, d.soort || null]);
+  function neemCloud(rij) {
+    const voor = vingerafdruk(dag);
+    dag.items = voegSamen(dag.items, rij.items || []);
+    if ((Number(rij.soortT) || 0) > (Number(dag.soortT) || 0)) { dag.soort = rij.soort || null; dag.soortT = rij.soortT; }
+    else if (dag.soortT == null && rij.soort && !dag.soort) dag.soort = rij.soort;
+    return vingerafdruk(dag) !== voor;
+  }
+  async function haalCloud() {
+    const rows = await H().call(`werkplek_dag?datum=eq.${dag.datum}&select=items,soort,updated_at`);
+    if (!Array.isArray(rows) || !rows[0]) return null;
+    const items = rows[0].items || [];
+    // soortT reist mee als meta-item, zodat er geen kolom bij hoeft
+    const meta = items.find(i => i.id === "__meta__");
+    return { items: items.filter(i => i.id !== "__meta__"), soort: rows[0].soort || null, soortT: meta?.soortT || 0 };
+  }
+
   let bewaarTimer = null;
   function bewaar() {
-    dag.bijgewerkt = Date.now();
+    dag.bijgewerkt = nu();
     schrijfLokaal();
     clearTimeout(bewaarTimer);
     bewaarTimer = setTimeout(async () => {
       try {
+        const cloud = await haalCloud();
+        if (cloud && neemCloud(cloud)) { schrijfLokaal(); render(); }
+        const items = [...dag.items, { id: "__meta__", soortT: dag.soortT || 0 }];
         await H().call("werkplek_dag?on_conflict=datum", { method: "POST",
           headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-          body: JSON.stringify([{ datum: dag.datum, items: dag.items, soort: dag.soort || null, updated_at: new Date().toISOString() }]) });
+          body: JSON.stringify([{ datum: dag.datum, items, soort: dag.soort || null, updated_at: new Date().toISOString() }]) });
         say("");
       } catch (error) { say("Bewaard op dit apparaat; cloud lukte nog niet."); }
     }, 600);
+  }
+
+  let ophalen = false;
+  async function ververs() {
+    if (ophalen || document.visibilityState === "hidden") return;
+    if (dag.datum !== vandaag()) return laad();
+    ophalen = true;
+    try { const cloud = await haalCloud(); if (cloud && neemCloud(cloud)) { schrijfLokaal(); render(); } }
+    catch (error) { /* offline of niet ingelogd */ }
+    finally { ophalen = false; }
   }
 
   async function laad() {
@@ -45,16 +93,13 @@
     dag = lokaal && lokaal.datum === vandaag() ? lokaal : { datum: vandaag(), items: [] };
     // Klusjes die gisteren niet af kwamen, schuiven mee naar vandaag (grote taken staan toch in Wat nu).
     if (lokaal && lokaal.datum !== vandaag()) {
-      const open = (lokaal.items || []).filter(item => !item.klaar && !item.taskId).map(item => ({ ...item, vanGisteren: true }));
-      dag.items = open;
+      dag.items = (lokaal.items || []).filter(item => zichtbaar(item) && !item.klaar && !item.taskId).map(item => ({ ...item, vanGisteren: true }));
     }
     render();
     try {
-      const rows = await H().call(`werkplek_dag?datum=eq.${vandaag()}&select=items,soort,updated_at`);
-      if (Array.isArray(rows) && rows[0]) {
-        const cloudTijd = new Date(rows[0].updated_at).getTime();
-        if (!dag.bijgewerkt || cloudTijd > dag.bijgewerkt) { dag = { datum: vandaag(), items: rows[0].items || [], soort: rows[0].soort || null, bijgewerkt: cloudTijd }; schrijfLokaal(); render(); }
-      } else if (dag.items.length) bewaar();
+      const cloud = await haalCloud();
+      if (cloud) { if (neemCloud(cloud)) { schrijfLokaal(); render(); } }
+      else if (dag.items.length) bewaar();
     } catch (error) { /* niet ingelogd of offline: lokale lijst blijft */ }
   }
 
@@ -62,8 +107,8 @@
   function voegToe(titel, min, taskId = null) {
     titel = String(titel || "").trim().slice(0, 200);
     if (!titel) { say("Wat ga je doen? Typ het eerst."); $("dag-titel").focus(); return; }
-    if (taskId && dag.items.some(item => item.taskId === taskId && !item.klaar)) { say("Die staat al in je dag."); return; }
-    dag.items.push({ id: nieuwId(), titel, min: Number(min) || 15, taskId, klaar: false });
+    if (taskId && dag.items.some(item => item.taskId === taskId && !item.klaar && zichtbaar(item))) { say("Die staat al in je dag."); return; }
+    dag.items.push({ id: nieuwId(), titel, min: Number(min) || 15, taskId, klaar: false, t: nu() });
     bewaar();
     render();
     say(`＋ ${titel} (${Number(min) || 15} min)`);
@@ -74,7 +119,7 @@
     const regels = String(tekst || "").split(/\r?\n/).map(r => r.replace(/^\s*(?:[-*•·]|\d+[.)])\s*/, "").trim()).filter(Boolean);
     if (!regels.length) { voegToe("", min); return false; }
     if (regels.length === 1) { const p = leesDuur(regels[0], min); voegToe(p.titel, p.min); return true; }
-    regels.forEach(regel => { const p = leesDuur(regel, min); const t = p.titel.slice(0, 200); if (t) dag.items.push({ id: nieuwId(), titel: t, min: p.min, taskId: null, klaar: false }); });
+    regels.forEach(regel => { const p = leesDuur(regel, min); const t = p.titel.slice(0, 200); if (t) dag.items.push({ id: nieuwId(), titel: t, min: p.min, taskId: null, klaar: false, t: nu() }); });
     bewaar(); render();
     say(`＋ ${regels.length} dingen in je dag gezet.`);
     return true;
@@ -104,7 +149,7 @@
   function render() {
     renderSoort();
     const lijst = $("dag-lijst");
-    const open = dag.items.filter(item => !item.klaar), klaar = dag.items.filter(item => item.klaar);
+    const open = dag.items.filter(item => zichtbaar(item) && !item.klaar), klaar = dag.items.filter(item => zichtbaar(item) && item.klaar);
     const minuten = open.reduce((som, item) => som + (Number(item.min) || 0), 0);
     $("dag-samen").textContent = open.length ? `${open.length} te doen · ±${minuten >= 60 ? `${Math.floor(minuten / 60)} u ${minuten % 60} min` : `${minuten} min`}${klaar.length ? ` · ${klaar.length} klaar` : ""}` : (klaar.length ? `Alles af! ${klaar.length} gedaan 🎉` : "");
     // Klaar = weg uit de lijst (v80). Ze blijven wel bewaard en tellen mee in "x klaar".
@@ -136,21 +181,23 @@
   }
 
   function schuif(item, richting) {
-    const i = dag.items.indexOf(item), j = i + richting;
-    if (j < 0 || j >= dag.items.length) return;
+    const rij = dag.items.filter(x => zichtbaar(x) && !x.klaar);
+    const k = rij.indexOf(item), buur = rij[k + richting];
+    if (!buur) return;
+    const i = dag.items.indexOf(item), j = dag.items.indexOf(buur);
     [dag.items[i], dag.items[j]] = [dag.items[j], dag.items[i]];
     bewaar(); render();
   }
   function verwijder(item) {
-    const index = dag.items.indexOf(item);
-    dag.items.splice(index, 1);
+    item.weg = true; raak(item);
     if (timer && timer.id === item.id) stopTimer();
     bewaar(); render();
-    window.WorkplaceWriting?.notify?.(`Weg uit je dag: ${item.titel}`, "Ongedaan", () => { dag.items.splice(index, 0, item); bewaar(); render(); });
+    window.WorkplaceWriting?.notify?.(`Weg uit je dag: ${item.titel}`, "Ongedaan", () => { delete item.weg; raak(item); bewaar(); render(); });
   }
   async function afvinken(item) {
     item.klaar = true;
     item.klaarOp = Date.now();
+    raak(item);
     if (timer && timer.id === item.id) stopTimer();
     bewaar(); render();
     say("");
@@ -160,7 +207,7 @@
       catch (error) { say(`WerkHub afvinken mislukt: ${error.message || error}`); }
     }
   }
-  function heropen(item) { item.klaar = false; delete item.klaarOp; bewaar(); render(); }
+  function heropen(item) { item.klaar = false; delete item.klaarOp; raak(item); bewaar(); render(); }
 
   // ---------- timer ----------
   const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
@@ -188,14 +235,14 @@
     timer.totaal += min * 60000;
     piepGedaan = false;
     const item = dag.items.find(i => i.id === timer.id);
-    if (item) { item.min = Math.round(timer.totaal / 60000); bewaar(); }
+    if (item) { item.min = Math.round(timer.totaal / 60000); raak(item); bewaar(); }
     schrijfTimer(); render();
   }
   function stopTimer() { timer = null; schrijfTimer(); document.title = "Werkplek"; renderTimer(); }
 
   function renderTimer() {
     const vak = $("dag-timer");
-    const item = timer && dag.items.find(i => i.id === timer.id);
+    const item = timer && dag.items.find(i => i.id === timer.id && zichtbaar(i) && !i.klaar);
     if (!timer || !item) { vak.hidden = true; if (timer && !item) stopTimer(); clearInterval(tik); tik = null; return; }
     vak.hidden = false;
     $("dag-timer-titel").textContent = item.titel;
@@ -241,6 +288,7 @@
     const knop = event.target.closest("button[data-soort]");
     if (!knop) return;
     dag.soort = dag.soort === knop.dataset.soort ? null : knop.dataset.soort;
+    dag.soortT = nu();
     bewaar(); renderSoort();
     say(dag.soort ? `Vandaag: ${SOORTEN[dag.soort]}` : "");
   });
@@ -250,7 +298,10 @@
   $("dag-klaar").addEventListener("click", () => { const item = timer && dag.items.find(i => i.id === timer.id); if (item) afvinken(item); });
   $("dag-klaar2").addEventListener("click", () => { const item = timer && dag.items.find(i => i.id === timer.id); if (item) afvinken(item); });
   $("dag-stop").addEventListener("click", stopTimer);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { if (dag.datum !== vandaag()) laad(); renderTimer(); } });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { ververs(); renderTimer(); } });
+  window.addEventListener("focus", ververs);
+  window.addEventListener("online", ververs);
+  setInterval(ververs, 30000);   // wat je op een ander apparaat doet, staat hier binnen een halve minuut
 
   timer = leesTimer();
   setTimeout(laad, 200);
