@@ -3,7 +3,45 @@
   const HUB = "https://remyster.github.io/solo-leveling/";
   const DATABASE = "https://mdslvdrsggpksqrbtwci.supabase.co";
 
+  // Eén login (v84): de AI Hub bewaart dezelfde login als hub_sessie_v1.B. Is die nieuwer dan
+  // werkhub_auth (bv. omdat je in de AI Hub inlogde of hij net ververste), neem hem dan over.
+  // Supabase roteert refresh-tokens, dus altijd de nieuwste gebruiken.
+  function jwtId(token) {
+    try { return JSON.parse(atob(String(token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || null; } catch (error) { return null; }
+  }
+  function neemHubLogin(storage) {
+    try {
+      const b = (JSON.parse(storage.getItem("hub_sessie_v1") || "{}") || {}).B;
+      if (!b || typeof b.access_token !== "string" || typeof b.refresh_token !== "string") return;
+      const expiresAt = Math.floor(((b.verloopt || 0) + 60000) / 1000);
+      if (expiresAt * 1000 <= Date.now() + 30000) return;
+      let eigen = null;
+      try { eigen = JSON.parse(storage.getItem("werkhub_auth") || "null"); } catch (error) { eigen = null; }
+      if (eigen && (eigen.refresh_token === b.refresh_token || (eigen.expires_at || 0) >= expiresAt)) return;
+      const id = (b.user && b.user.id) || jwtId(b.access_token);
+      const eigenId = eigen && ((eigen.user && eigen.user.id) || jwtId(eigen.access_token));
+      if (eigenId && id && eigenId !== id) return;
+      storage.setItem("werkhub_auth", JSON.stringify({ access_token: b.access_token, refresh_token: b.refresh_token,
+        token_type: "bearer", expires_at: expiresAt, expires_in: expiresAt - Math.floor(Date.now() / 1000),
+        user: (eigen && eigen.user && eigen.user.id === id) ? eigen.user : (b.user || (id ? { id } : null)) }));
+    } catch (error) { /* geen hub-login: niets over te nemen */ }
+  }
+  // En andersom: ververst de Werkplek, dan krijgt de AI Hub de nieuwe login ook.
+  function deelMetHub(storage, fresh) {
+    try {
+      const alles = JSON.parse(storage.getItem("hub_sessie_v1") || "{}") || {};
+      const id = (fresh.user && fresh.user.id) || jwtId(fresh.access_token);
+      const huidig = alles.B && ((alles.B.user && alles.B.user.id) || jwtId(alles.B.access_token));
+      if (huidig && id && huidig !== id) return;
+      const vervalt = fresh.expires_at ? fresh.expires_at * 1000 : Date.now() + (fresh.expires_in || 3600) * 1000;
+      alles.B = { access_token: fresh.access_token, refresh_token: fresh.refresh_token, verloopt: vervalt - 60000,
+        user: fresh.user && fresh.user.id ? { id: fresh.user.id, email: fresh.user.email || "" } : (id ? { id } : null) };
+      storage.setItem("hub_sessie_v1", JSON.stringify(alles));
+    } catch (error) { /* alleen gemak */ }
+  }
+
   function session(storage) {
+    neemHubLogin(storage);
     const raw = storage.getItem("werkhub_auth");
     if (!raw) throw new Error("Geen WerkHub-login in deze browser. Gebruik Log in bij WerkHub binnen deze app, log daar in en klik daarna Laad open taken. Een beginscherm-app kan aparte opslag hebben.");
     let value;
@@ -82,10 +120,15 @@
           headers: { apikey: settings.key, "Content-Type": "application/json" },
           body: JSON.stringify({ refresh_token: value.refresh_token })
         });
-        if (!response.ok) throw new Error("WerkHub-login is verlopen. Log opnieuw in via WerkHub op Vandaag.");
+        if (!response.ok) {
+          neemHubLogin(storage);
+          try { return session(storage); } catch (nogSteeds) { /* echt verlopen */ }
+          throw new Error("Je login is verlopen. Log opnieuw in via WerkHub op Vandaag (of in de AI Hub).");
+        }
         const fresh = await response.json();
         if (!fresh || typeof fresh.access_token !== "string") throw new Error("WerkHub gaf geen geldige login terug.");
         storage.setItem("werkhub_auth", JSON.stringify(fresh));
+        deelMetHub(storage, fresh);
         return fresh.access_token;
       })().finally(() => { refreshing = null; });
       return refreshing;

@@ -36,8 +36,17 @@
   <script src="./week.js" defer></script>
   <script src="./bijlagen.js" defer></script>
   <script src="./vraag.js" defer></script>
+  <script src="./thuis.js" defer></script>
   <script src="./lock.js" defer></script>
   <script src="./seizoen.js" data-app="werkplek" data-titel="header h1" defer></script>
+<style>
+/* App-wissel (8 dec 2026): AI Hub, WerkHub en Werkplek als één geheel, zelfde login. In een iframe verborgen. */
+.app-wissel{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px;font:600 12.5px/1.2 system-ui,-apple-system,sans-serif}
+.app-wissel a{padding:5px 11px;border-radius:999px;border:1px solid rgba(128,128,128,.35);color:inherit;text-decoration:none;opacity:.8;white-space:nowrap}
+.app-wissel a:hover{opacity:1;background:rgba(128,128,128,.12)}
+.app-wissel a[aria-current="page"]{opacity:1;background:rgba(128,128,128,.18);border-color:rgba(128,128,128,.55);pointer-events:none}
+html.app-in-frame .app-wissel{display:none}
+</style>
 </head>
 <body>
   <div id="app-lock" class="app-lock" role="dialog" aria-modal="true" aria-labelledby="app-lock-title">
@@ -52,7 +61,7 @@
     </form>
   </div>
   <header>
-    <div><span class="eyebrow">REMYS WERKPLEK</span><h1>Ruimte voor je hoofd</h1></div>
+    <div><span class="eyebrow">REMYS WERKPLEK</span><h1>Ruimte voor je hoofd</h1><nav class="app-wissel" aria-label="Wissel van app"><a href="https://remyster.github.io/ai-hub-remy/">🧠 AI Hub</a><a href="https://remyster.github.io/solo-leveling/">💼 WerkHub</a><a href="https://remyster.github.io/ipad-werkplek/" aria-current="page">🧰 Werkplek</a></nav><script>try{if(window.top!==window.self)document.documentElement.classList.add("app-in-frame")}catch(e){document.documentElement.classList.add("app-in-frame")}</script></div>
     <div class="status-stack"><span class="slot-knoppen"><button id="slot-nu" type="button" title="Werkplek nu op slot zetten" onclick="WorkplaceLock.lock()">🔒</button><button id="slot-wijzig" type="button" title="Pincode wijzigen (geldt daarna op al je apparaten)" onclick="WorkplaceLock.change()">Pincode</button></span><button id="cloud-status" type="button" data-kind="busy" title="Nu synchroniseren">☁️ Cloud starten…</button><span id="save-status" role="status">Opslag controleren...</span></div>
   </header>
   <nav aria-label="Hoofdnavigatie">
@@ -102,6 +111,15 @@
           <small class="dag-tip">Meerdere tegelijk? Eén per regel. Zet "15 min" of "1 uur" ervoor of erachter voor een eigen duur, anders telt de gekozen tijd.</small>
         </form>
         <p id="dag-status" class="dag-status" role="status"></p>
+      </article>
+      <article id="thuis-card" class="thuis-card" aria-label="Uit je AI Hub">
+        <div class="thuis-head"><span class="eyebrow">🏠 UIT JE AI HUB</span><span id="thuis-samen"></span><a class="thuis-open" href="https://remyster.github.io/ai-hub-remy/">→ AI Hub</a></div>
+        <ul id="thuis-lijst" class="thuis-lijst"></ul>
+        <form id="thuis-dump-form" class="thuis-dump">
+          <input id="thuis-dump" type="text" maxlength="4000" placeholder="💭 Gedachte kwijt? Dump hem hier (komt in je AI Hub)" autocomplete="off">
+          <button id="thuis-dump-knop" type="submit">Dump</button>
+        </form>
+        <p id="thuis-status" class="thuis-status" role="status"></p>
       </article>
       <div id="lmra-card" class="lmra-card lmra-knop" aria-label="LMRA">
         <button id="lmra-card-new" type="button" class="lmra-hoofd">⚡ LMRA <small id="lmra-card-status">Laden…</small></button>

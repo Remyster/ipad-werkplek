@@ -721,3 +721,20 @@ body.hub-vol-open { overflow: hidden; }
 .vraag-eerder-knop { flex: 1; text-align: left; padding: 6px 10px; font-size: .9rem; }
 .vraag-eerder li small { color: #5d736d; }
 @media (max-width: 560px) { .vraag-form { grid-template-columns: 1fr; } .vraag-form .nu-primary { min-height: 44px; } }
+
+/* 🏠 Uit je AI Hub (v84) */
+.thuis-card{margin:0 0 18px;padding:16px 18px;border-radius:18px;background:#fff;border:1px solid #d5e2de;box-shadow:0 6px 18px rgb(23 60 57 / 8%)}
+.thuis-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.thuis-head #thuis-samen{font-size:.85em;opacity:.7}
+.thuis-open{margin-left:auto;font-size:.85em;font-weight:600;text-decoration:none;color:inherit;opacity:.75}
+.thuis-lijst{list-style:none;margin:0 0 10px;padding:0}
+.thuis-lijst li{padding:5px 0;border-bottom:1px solid rgba(128,128,128,.15)}
+.thuis-lijst li:last-child{border-bottom:none}
+.thuis-lijst label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.thuis-lijst input{width:20px;height:20px;flex-shrink:0;margin-top:1px}
+.thuis-lijst li.klaar span{text-decoration:line-through;opacity:.55}
+.thuis-lijst .thuis-leeg{opacity:.65;font-size:.92em;border:none}
+.thuis-dump{display:flex;gap:8px}
+.thuis-dump input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid rgba(128,128,128,.35);font:inherit;background:transparent;color:inherit}
+.thuis-dump button{padding:10px 16px;border-radius:12px;border:none;font:inherit;font-weight:600;cursor:pointer;background:#f4c96b;color:#1d2b28;min-height:42px}
+.thuis-status{margin:6px 0 0;font-size:.88em;opacity:.8;min-height:0}
