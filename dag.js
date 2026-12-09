@@ -219,13 +219,14 @@
     piepGedaan = false;
     schrijfTimer();
     vraagMeldingen();
+    geluidKlaar();   // iOS: geluid moet in een tik vrijgegeven worden, anders blijft de wekker stil
     render();
     $("dag-timer").scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
   function pauze() {
     if (!timer) return;
     if (timer.rest == null) timer.rest = Math.max(0, timer.eindAt - Date.now());
-    else { timer.eindAt = Date.now() + timer.rest; timer.rest = null; }
+    else { timer.eindAt = Date.now() + timer.rest; timer.rest = null; geluidKlaar(); }
     schrijfTimer(); renderTimer();
   }
   function plus(min) {
@@ -238,12 +239,12 @@
     if (item) { item.min = Math.round(timer.totaal / 60000); raak(item); bewaar(); }
     schrijfTimer(); render();
   }
-  function stopTimer() { timer = null; schrijfTimer(); document.title = "Werkplek"; renderTimer(); }
+  function stopTimer() { stopBel(); timer = null; schrijfTimer(); document.title = "Werkplek"; renderTimer(); }
 
   function renderTimer() {
     const vak = $("dag-timer");
     const item = timer && dag.items.find(i => i.id === timer.id && zichtbaar(i) && !i.klaar);
-    if (!timer || !item) { vak.hidden = true; if (timer && !item) stopTimer(); clearInterval(tik); tik = null; return; }
+    if (!timer || !item) { vak.hidden = true; if (timer && !item) stopTimer(); clearInterval(tik); tik = null; wakker(false); stopBel(); return; }
     vak.hidden = false;
     $("dag-timer-titel").textContent = item.titel;
     const rest = restVan();
@@ -253,17 +254,54 @@
     vak.classList.toggle("op", rest <= 0);
     $("dag-timer-vraag").hidden = rest > 0;
     document.title = rest > 0 ? `${fmt(rest)} · ${item.titel}` : `⏰ ${item.titel}`;
+    wakker(timer.rest == null || rest <= 0);   // scherm aan zolang de timer loopt of de wekker gaat
+    if (rest > 0) stopBel();
     if (rest <= 0 && !piepGedaan) { piepGedaan = true; signaal(item); }
     if (!tik) tik = setInterval(renderTimer, 1000);
   }
 
-  function signaal(item) {
-    try { navigator.vibrate?.([300, 150, 300, 150, 600]); } catch (e) { /* */ }
+  // ---------- scherm wakker + wekker (v86) ----------
+  // Op de iPad viel het scherm uit tijdens de timer, en dan bevriest Safari de pagina: geen wekker.
+  // Wake Lock houdt het scherm aan zolang de timer loopt (iOS 16.4+, in de beginscherm-app 18.4+).
+  // Het geluid: iOS speelt alleen af via een AudioContext die in een tik is aangezet, dus die maken
+  // we bij ▶ Start (en Verder) en bewaren hem. De wekker belt elke 3 s tot je iets aantikt, max 2 min.
+  let slot = null, vraagt = false, wilWakker = false, ctx = null, bel = null;
+  async function wakker(aan) {
+    wilWakker = aan;
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      [0, 0.35, 0.7].forEach(t => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.value = 0.15;
-        o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.2); });
+      if (aan && !slot && !vraagt && navigator.wakeLock && document.visibilityState === "visible") {
+        vraagt = true;
+        try { slot = await navigator.wakeLock.request("screen"); } finally { vraagt = false; }
+        slot.addEventListener("release", () => { slot = null; });
+        if (!wilWakker) { slot.release(); slot = null; }
+      } else if (!aan && slot) { const s = slot; slot = null; await s.release(); }
+    } catch (e) { slot = null; }
+  }
+  function geluidKlaar() {
+    try {
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state !== "running") ctx.resume();
+      const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0.0001;   // stil tikje: ontgrendelt iOS
+      o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.05);
     } catch (e) { /* geen geluid */ }
+  }
+  function piep() {
+    try {
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state !== "running") ctx.resume();
+      [0, 0.3, 0.6, 1.0].forEach((t, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "square"; o.frequency.value = i === 3 ? 1320 : 880; g.gain.value = 0.25;
+        o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.22); });
+    } catch (e) { /* geen geluid */ }
+    try { navigator.vibrate?.([300, 150, 300, 150, 600]); } catch (e) { /* */ }
+  }
+  function stopBel() { if (bel) { clearInterval(bel); bel = null; } }
+  document.addEventListener("pointerdown", () => { if (bel) stopBel(); if (ctx && ctx.state !== "running") ctx.resume(); }, true);
+
+  function signaal(item) {
+    piep();
+    stopBel();
+    let n = 0;
+    bel = setInterval(() => { if (++n >= 40 || !timer) return stopBel(); piep(); }, 3000);
     try { if (window.Notification && Notification.permission === "granted") new Notification("⏰ Tijd om", { body: `${item.titel}: klaar, of nog 5 minuten?` }); } catch (e) { /* */ }
   }
   function vraagMeldingen() { try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (e) { /* */ } }
@@ -298,7 +336,7 @@
   $("dag-klaar").addEventListener("click", () => { const item = timer && dag.items.find(i => i.id === timer.id); if (item) afvinken(item); });
   $("dag-klaar2").addEventListener("click", () => { const item = timer && dag.items.find(i => i.id === timer.id); if (item) afvinken(item); });
   $("dag-stop").addEventListener("click", stopTimer);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { ververs(); renderTimer(); } });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { slot = null; ververs(); renderTimer(); } });
   window.addEventListener("focus", ververs);
   window.addEventListener("online", ververs);
   setInterval(ververs, 30000);   // wat je op een ander apparaat doet, staat hier binnen een halve minuut
