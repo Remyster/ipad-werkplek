@@ -25,7 +25,7 @@ Nieuw bestand toegevoegd dat offline moet werken? Zet het ook in de precache-lij
   Nooit "getest" zeggen als het niet getest is.
 
 ## 3. Opschrijven
-- Alleen `ai-hub-remy`: changelog-regel bovenaan **Changelog** in `CLAUDE.md`, met datum, wat er
+- Alleen `ai-hub-remy`: changelog-stuk bovenaan `CHANGELOG.md` (sinds 15 december daar, niet meer in `CLAUDE.md`), met datum, wat er
   veranderd is en waarom, wat getest is en wat **Niet getest** is.
 - Bij een nieuwe vaste regel of valkuil in een andere repo: één regel in die `CLAUDE.md`.
 
