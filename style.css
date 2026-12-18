@@ -810,3 +810,12 @@ body.hub-vol-open { overflow: hidden; }
 .md-detail dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
 .md-detail dt { color: #4a5d58; }
 .md-detail dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+/* Dump notities als echte notities (v91) */
+.dumpnote .dumpnote-tekst { white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+li.dumpnote-open { cursor: default; gap: 8px; }
+.dumpnote-titel { width: 100%; font-weight: 700; font-size: 1.05rem; padding: 8px 10px; border: 1px solid #c9d6d1; border-radius: 10px; }
+#dumpnote-tekst { width: 100%; min-height: 180px; font: inherit; line-height: 1.5; padding: 10px; border: 1px solid #c9d6d1; border-radius: 10px; resize: vertical; }
+.dumpnote-extra { white-space: pre-wrap; color: #4a5d58; margin: 0; }
+.dumpnote-knoppen { display: flex; gap: 8px; flex-wrap: wrap; }
+.dumpnote-klaar { background: #2e6b4f; color: #fff; border-color: #2e6b4f; }

@@ -963,6 +963,7 @@
     withoutFolder.textContent = "Zonder map";
     folderOptions.push(withoutFolder);
     for (const folder of data.folders) {
+      if (folder.title === "📥 Uit de Dump" && active().folderId !== folder.id) continue;
       const option = document.createElement("option");
       option.value = folder.id;
       option.textContent = folder.title;
@@ -2533,36 +2534,76 @@
   // 📥 Dump notities (v87): alle schriftbladen in de map "📥 Uit de Dump", nieuwste bovenaan.
   // Ze komen binnen uit de WerkHub-Dump en uit NotitieHub (tabel werkplek_documents). Alleen tonen
   // en openen; er wordt hier niets gewist.
+  // v91: Dump notities zijn gewone notities. Lezen en typen gebeurt hier in het tabblad zelf,
+  // niet meer via een schriftblad in de Werkmap. Opslag blijft hetzelfde (de map "📥 Uit de Dump"
+  // in werkplek_documents), zodat WerkHub en NotitieHub er gewoon in blijven schrijven.
+  let dumpOpen = null;
+  function dumpMap() {
+    const definition = defaultFolders.find(item => item.inbox);
+    return definition && fixedFolder(definition);
+  }
+  function nieuweDumpNotitie() {
+    try {
+      const folder = dumpMap();
+      if (!folder) throw new Error("De notitiemap ontbreekt.");
+      const doc = M.createDocument("page", crypto.randomUUID());
+      doc.folderId = folder.id;
+      doc.title = `Notitie ${new Date().toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}`;
+      data.documents.push(doc);
+      if (!persist()) throw new Error("Notitie kon niet worden opgeslagen.");
+      dumpOpen = doc.id;
+      renderDumpNotities();
+      $("dumpnote-tekst")?.focus();
+    } catch (error) { report(error); }
+  }
   function renderDumpNotities() {
     const lijst = $("dumpnotes-lijst");
     if (!lijst || !data) return;
-    const definition = defaultFolders.find(item => item.inbox);
-    const folder = definition && fixedFolder(definition);
+    const folder = dumpMap();
     const docs = folder ? data.documents.filter(doc => doc.folderId === folder.id) : [];
     // Nieuwe bladen komen achteraan in data.documents binnen, dus omgekeerd = nieuwste bovenaan.
     docs.reverse();
     $("dumpnotes-aantal").textContent = docs.length ? `${docs.length}` : "";
     if (!docs.length) {
-      lijst.replaceChildren(Object.assign(document.createElement("li"), { className: "dumpnotes-leeg", textContent: "Nog geen notities. Wat je in de WerkHub-Dump of NotitieHub als werk-notitie zet, komt hier." }));
+      lijst.replaceChildren(Object.assign(document.createElement("li"), { className: "dumpnotes-leeg", textContent: "Nog geen notities. Tik op ＋ Nieuwe notitie, of zet er een in de WerkHub-Dump of NotitieHub." }));
       return;
     }
     lijst.replaceChildren(...docs.map(doc => {
       const li = document.createElement("li");
+      const blokken = (doc.textBlocks || []).map(blok => blok.text || "").filter(Boolean).join("\n");
+      const handschrift = (doc.strokes || []).length;
+      if (dumpOpen === doc.id) {
+        li.className = "dumpnote dumpnote-open";
+        const titel = Object.assign(document.createElement("input"), { type: "text", value: doc.title || "", maxLength: 120, placeholder: "Titel", className: "dumpnote-titel" });
+        const tekst = Object.assign(document.createElement("textarea"), { id: "dumpnote-tekst", value: doc.text || "", maxLength: 20000, rows: 8, placeholder: "Typ je notitie…" });
+        tekst.setAttribute("lang", "nl");
+        const bewaar = () => { doc.title = titel.value.trim() || "Notitie"; doc.text = tekst.value; persistSoon(); };
+        titel.addEventListener("input", bewaar);
+        tekst.addEventListener("input", bewaar);
+        const klaar = Object.assign(document.createElement("button"), { type: "button", textContent: "✓ Klaar", className: "dumpnote-klaar" });
+        klaar.addEventListener("click", () => { bewaar(); persist(); dumpOpen = null; renderDumpNotities(); });
+        li.append(titel, tekst);
+        if (blokken) li.append(Object.assign(document.createElement("p"), { className: "dumpnote-extra", textContent: blokken }));
+        const knoppen = Object.assign(document.createElement("div"), { className: "dumpnote-knoppen" });
+        knoppen.append(klaar);
+        if (handschrift) {
+          const schrift = Object.assign(document.createElement("button"), { type: "button", textContent: "✍️ Handschrift bekijken" });
+          schrift.addEventListener("click", () => {
+            try { bewaar(); finish(); data.activeId = doc.id; if (!persist()) throw new Error("Notitie kon niet worden geopend."); tab("writing"); selectDocument(); }
+            catch (error) { report(error); }
+          });
+          knoppen.append(schrift);
+        }
+        li.append(knoppen);
+        return li;
+      }
       const knop = Object.assign(document.createElement("button"), { type: "button", className: "dumpnote" });
-      const tekst = [doc.text || "", ...(doc.textBlocks || []).map(blok => blok.text || "")].join("\n").trim();
+      const tekst = [doc.text || "", blokken].join("\n").trim();
       knop.append(
         Object.assign(document.createElement("b"), { textContent: doc.title || "Notitie" }),
-        Object.assign(document.createElement("span"), { textContent: tekst.replace(/\s+/g, " ").slice(0, 220) })
+        Object.assign(document.createElement("span"), { className: "dumpnote-tekst", textContent: tekst || (handschrift ? "✍️ alleen handschrift" : "Leeg, tik om te typen") })
       );
-      knop.addEventListener("click", () => {
-        try {
-          finish();
-          data.activeId = doc.id;
-          if (!persist()) throw new Error("Notitie kon niet worden geopend.");
-          tab("writing");
-          selectDocument();
-        } catch (error) { report(error); }
-      });
+      knop.addEventListener("click", () => { dumpOpen = doc.id; renderDumpNotities(); $("dumpnote-tekst")?.focus(); });
       li.append(knop);
       return li;
     }));
@@ -2820,7 +2861,7 @@
           persist();
           if (activeChanged) selectDocument(); else { list(); renderFolderButtons(); }
         }
-        if (changed && !$("dumpnotes")?.hidden) renderDumpNotities();
+        if (changed && !$("dumpnotes")?.hidden && !dumpOpen) renderDumpNotities();
         return result;
       },
       // ---- voor slim.js / nu.js (zoeken, prullenbak, versies, vakjes) ----
@@ -3407,6 +3448,7 @@
     }));
     const selectionMenu = $("selection-menu");
     selectionMenu.addEventListener("pointerdown", event => event.stopPropagation());
+    $("dumpnotes-nieuw")?.addEventListener("click", nieuweDumpNotitie);
     selectionMenu.querySelector("[data-sel='copy']")?.addEventListener("click", () => copySelection(false));
     selectionMenu.querySelector("[data-sel='cut']")?.addEventListener("click", () => copySelection(true));
     selectionMenu.querySelector("[data-sel='tidy']")?.addEventListener("click", tidySelection);
