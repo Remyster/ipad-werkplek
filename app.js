@@ -2214,9 +2214,10 @@
     touches.clear();
     document.body.classList.remove("writing-focus");
     setFocusLabel(false);
-    for (const section of ["today", "writing", "werk", "kluis"]) { const element = $(section); if (element) element.hidden = section !== name; }
+    for (const section of ["today", "writing", "werk", "kluis", "dumpnotes"]) { const element = $(section); if (element) element.hidden = section !== name; }
     document.querySelectorAll("[data-tab]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.tab === name)));
     if (name === "writing" && !blocked) render();
+    if (name === "dumpnotes" && !blocked) renderDumpNotities();
     document.dispatchEvent(new CustomEvent("werkplek-tab", { detail: name }));
   }
 
@@ -2300,7 +2301,9 @@
   function renderFolderButtons() {
     const container = $("folder-buttons");
     if (!container || !data) return;
-    container.replaceChildren(...defaultFolders.map(definition => {
+    // De map "📥 Uit de Dump" staat sinds v87 niet meer tussen de werkmappen maar als eigen knop
+    // 📥 Dump notities naast 🔐 Kluis (renderDumpNotities). De map zelf en zijn bladen blijven bestaan.
+    container.replaceChildren(...defaultFolders.filter(definition => !definition.inbox).map(definition => {
       const folder = fixedFolder(definition);
       const button = document.createElement("button");
       button.type = "button";
@@ -2315,6 +2318,44 @@
         catch (error) { report(error); }
       });
       return button;
+    }));
+  }
+
+  // 📥 Dump notities (v87): alle schriftbladen in de map "📥 Uit de Dump", nieuwste bovenaan.
+  // Ze komen binnen uit de WerkHub-Dump en uit NotitieHub (tabel werkplek_documents). Alleen tonen
+  // en openen; er wordt hier niets gewist.
+  function renderDumpNotities() {
+    const lijst = $("dumpnotes-lijst");
+    if (!lijst || !data) return;
+    const definition = defaultFolders.find(item => item.inbox);
+    const folder = definition && fixedFolder(definition);
+    const docs = folder ? data.documents.filter(doc => doc.folderId === folder.id) : [];
+    // Nieuwe bladen komen achteraan in data.documents binnen, dus omgekeerd = nieuwste bovenaan.
+    docs.reverse();
+    $("dumpnotes-aantal").textContent = docs.length ? `${docs.length}` : "";
+    if (!docs.length) {
+      lijst.replaceChildren(Object.assign(document.createElement("li"), { className: "dumpnotes-leeg", textContent: "Nog geen notities. Wat je in de WerkHub-Dump of NotitieHub als werk-notitie zet, komt hier." }));
+      return;
+    }
+    lijst.replaceChildren(...docs.map(doc => {
+      const li = document.createElement("li");
+      const knop = Object.assign(document.createElement("button"), { type: "button", className: "dumpnote" });
+      const tekst = [doc.text || "", ...(doc.textBlocks || []).map(blok => blok.text || "")].join("\n").trim();
+      knop.append(
+        Object.assign(document.createElement("b"), { textContent: doc.title || "Notitie" }),
+        Object.assign(document.createElement("span"), { textContent: tekst.replace(/\s+/g, " ").slice(0, 220) })
+      );
+      knop.addEventListener("click", () => {
+        try {
+          finish();
+          data.activeId = doc.id;
+          if (!persist()) throw new Error("Notitie kon niet worden geopend.");
+          tab("writing");
+          selectDocument();
+        } catch (error) { report(error); }
+      });
+      li.append(knop);
+      return li;
     }));
   }
 
@@ -2548,6 +2589,7 @@
           persist();
           if (activeChanged) selectDocument(); else { list(); renderFolderButtons(); }
         }
+        if (changed && !$("dumpnotes")?.hidden) renderDumpNotities();
         return result;
       },
       // ---- voor slim.js / nu.js (zoeken, prullenbak, versies, vakjes) ----

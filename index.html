@@ -69,6 +69,7 @@ html.app-in-frame .app-wissel{display:none}
     <button data-tab="writing" aria-pressed="false">Werkmap</button>
     <button data-tab="werk" aria-pressed="false">📘 Werkdocumenten</button>
     <button data-tab="kluis" aria-pressed="false">🔐 Kluis</button>
+    <button data-tab="dumpnotes" aria-pressed="false">📥 Dump notities</button>
   </nav>
   <div id="error" role="alert" hidden></div>
   <aside id="update-status" role="status" hidden>Nieuwe appversie beschikbaar. Rond je penstreek af en herlaad de pagina om de update te gebruiken. Je lokale notities blijven bewaard.</aside>
@@ -94,7 +95,7 @@ html.app-in-frame .app-wissel{display:none}
       <h2>Een rustige start</h2>
       <article id="dag-card" class="dag-card" aria-label="Mijn dag">
         <div class="dag-head"><span class="eyebrow">🕒 MIJN DAG</span><span id="dag-samen"></span></div>
-        <div id="dag-soort" class="dag-soort" role="group" aria-label="Soort dag"><button type="button" data-soort="thuis" aria-pressed="false">🏠 Thuisdag</button><button type="button" data-soort="admin" aria-pressed="false">📑 Admindag</button><button type="button" data-soort="buiten" aria-pressed="false">🚐 Buitendag</button><button type="button" data-soort="kantoor" aria-pressed="false">🏢 Kantoor</button></div>
+        <div id="dag-soort" class="dag-soort" role="group" aria-label="Soort dag"><button type="button" data-soort="thuis" aria-pressed="false">🏠 Thuisdag</button></div>
         <div id="dag-timer" class="dag-timer" hidden>
           <span id="dag-timer-titel" class="dag-timer-titel"></span>
           <output id="dag-timer-klok" class="dag-timer-klok">0:00</output>
@@ -348,6 +349,11 @@ html.app-in-frame .app-wissel{display:none}
       <p id="wb-status" role="status"></p>
       <div id="wb-list" class="wb-list"></div>
       <aside>Werkbeschrijvingen, WIK's, sondegidsen en testkits op één plek. Tik om te lezen; ✏️ opent een PDF als schrift om erop te schrijven. PowerPoint, Word en Excel openen in de app van je iPad of telefoon (PowerPoint, Keynote of voorvertoning). Alles staat vanzelf op je andere apparaten en werkt ook offline zodra hij een keer geopend is.</aside>
+    </section>
+    <section id="dumpnotes" hidden>
+      <div class="section-heading"><h2>📥 Dump notities</h2><span id="dumpnotes-aantal"></span></div>
+      <p class="dumpnotes-uitleg">Notities uit de WerkHub-Dump en uit NotitieHub. Nieuwste bovenaan. Tik om te lezen of erop te schrijven.</p>
+      <ul id="dumpnotes-lijst" class="dumpnotes-lijst"></ul>
     </section>
     <section id="kluis" hidden>
       <div class="section-heading"><h2>🔐 Kluis</h2></div>

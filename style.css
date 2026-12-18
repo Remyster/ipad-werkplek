@@ -754,3 +754,12 @@ body.hub-vol-open { overflow: hidden; }
   .vraag-rij .vraag-form { grid-template-columns: auto 1fr auto; }
   .vraag-rij .vraag-modus { grid-column: 1 / -1; order: 5; }
 }
+
+/* 📥 Dump notities (v87) */
+.dumpnotes-uitleg { color: #4a5d58; margin: 0 0 12px; }
+.dumpnotes-lijst { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.dumpnote { display: grid; grid-template-columns: 1fr; justify-items: start; gap: 4px; min-height: 0; width: 100%; text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(0,0,0,.08); background: #fff; cursor: pointer; }
+.dumpnote b { font-size: 1.02rem; }
+.dumpnote span { color: #4a5d58; line-height: 1.4; }
+.dumpnote small { color: #7a8a86; }
+.dumpnotes-leeg { color: #7a8a86; padding: 12px 0; }
