@@ -111,6 +111,38 @@
     el.hidden = !text;
   }
 
+  // ---- Kor-export toevoegen ----
+  // Het bestand gaat via de Supabase-functie naar exports/ in de repo. Daar draait een GitHub
+  // Action verwerk.py en werkt metingen.csv bij; daarna halen we hem hier opnieuw op.
+  let nakijkTimers = [];
+  async function upload(file) {
+    if (!file) return;
+    if (!/\.csv$/i.test(file.name)) { status("Kies het .csv-bestand dat Kor exporteert (geen .xlsx).", true); return; }
+    if (file.size > 5 * 1024 * 1024) { status("Bestand is te groot (max 5 MB).", true); return; }
+    status(`${file.name} versturen…`);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      const token = await window.WorkplaceConnections.freshSession();
+      const response = await fetch(ENDPOINT, { method: "POST", cache: "no-store", credentials: "omit",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ name: file.name, data: btoa(bin) }) });
+      let body = null;
+      try { body = await response.json(); } catch (error) { /* hieronder */ }
+      if (response.status === 409) throw new Error(`${file.name} staat er al in. Er is niets dubbel toegevoegd.`);
+      if (body?.code === "NOTKOR") throw new Error("Dit lijkt geen Kor-export. Kies het .csv-bestand dat Kor zelf maakt.");
+      if (body?.code === "READONLY" || body?.code === "TOKEN") throw new Error("Het GitHub-token mag nog niet schrijven. Zet bij het token Contents op 'Read and write'.");
+      if (response.status === 401) throw new Error("Je login is verlopen. Log opnieuw in.");
+      if (!response.ok) throw new Error(body?.error || `Versturen mislukt (HTTP ${response.status}).`);
+      status(`✓ ${body.name} staat in GitHub. Over ongeveer een minuut is metingen.csv bijgewerkt; ik kijk vanzelf.`);
+      nakijkTimers.forEach(clearTimeout);
+      nakijkTimers = [60, 120, 240].map(s => setTimeout(refresh, s * 1000));
+    } catch (error) {
+      status(error.message || String(error), true);
+    }
+  }
+
   // ---- Filter ----
   const allLocations = () => [...new Set(rows.map(row => row.locatie).filter(Boolean))].sort(natural);
   function visible() {
@@ -227,6 +259,8 @@
     if (!root) return;
     loadCache();
     $("meetdata-ververs").addEventListener("click", refresh);
+    $("meetdata-upload")?.addEventListener("click", () => { $("meetdata-bestand").value = ""; $("meetdata-bestand").click(); });
+    $("meetdata-bestand")?.addEventListener("change", () => upload($("meetdata-bestand").files[0]));
     $("meetdata-locaties").addEventListener("click", event => {
       const button = event.target.closest("button");
       if (!button) return;

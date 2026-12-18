@@ -359,8 +359,9 @@ html.app-in-frame .app-wissel{display:none}
       <ul id="dumpnotes-lijst" class="dumpnotes-lijst"></ul>
     </section>
     <section id="meetdata" hidden>
-      <div class="section-heading"><h2>📈 Meetdata LWS</h2><button type="button" id="meetdata-ververs">↻ Ververs</button></div>
-      <p class="meetdata-uitleg">Kor-sonde (YSI EXO). Alleen lezen, rechtstreeks uit metingen.csv. <span id="meetdata-info"></span></p>
+      <div class="section-heading"><h2>📈 Meetdata LWS</h2><div class="md-kop-knoppen"><button type="button" id="meetdata-upload">⬆️ Kor-export toevoegen</button><button type="button" id="meetdata-ververs">↻ Ververs</button></div></div>
+      <input type="file" id="meetdata-bestand" accept=".csv,text/csv" hidden>
+      <p class="meetdata-uitleg">Kor-sonde (YSI EXO), rechtstreeks uit metingen.csv. Nieuwe export? Tik ⬆️, kies het .csv-bestand uit Kor; na ongeveer een minuut staat hij erbij. <span id="meetdata-info"></span></p>
       <p id="meetdata-status" role="status" hidden></p>
       <div class="meetdata-filter">
         <div id="meetdata-locaties" class="md-chips" aria-label="Locaties"></div>

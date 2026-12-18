@@ -819,3 +819,4 @@ li.dumpnote-open { cursor: default; gap: 8px; }
 .dumpnote-extra { white-space: pre-wrap; color: #4a5d58; margin: 0; }
 .dumpnote-knoppen { display: flex; gap: 8px; flex-wrap: wrap; }
 .dumpnote-klaar { background: #2e6b4f; color: #fff; border-color: #2e6b4f; }
+.md-kop-knoppen { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
