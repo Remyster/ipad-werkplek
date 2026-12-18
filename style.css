@@ -763,3 +763,10 @@ body.hub-vol-open { overflow: hidden; }
 .dumpnote span { color: #4a5d58; line-height: 1.4; }
 .dumpnote small { color: #7a8a86; }
 .dumpnotes-leeg { color: #7a8a86; padding: 12px 0; }
+
+/* Eigen map met kruisje (v89) */
+.folder-grid .eigen-map { position: relative; display: block; }
+.folder-grid .eigen-map > button:first-child { width: 100%; height: 100%; padding-right: 34px; }
+.folder-grid .map-weg { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: rgba(0,0,0,.06); color: #8a3b2e; font-size: .85rem; line-height: 1; display: grid; place-items: center; }
+.folder-grid .map-weg:hover { background: rgba(192,57,43,.15); }
+.folder-grid .eigen-map > button.active + .map-weg { color: #fff; background: rgba(255,255,255,.22); }

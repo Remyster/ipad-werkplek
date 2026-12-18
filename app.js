@@ -2327,10 +2327,62 @@
       .map(folder => {
         const button = knop(folder.title, !!active() && active().folderId === folder.id, () => openEigenMap(folder));
         button.dataset.folderId = folder.id;
-        button.classList.add("eigen-map");
-        return button;
+        const weg = Object.assign(document.createElement("button"), { type: "button", className: "map-weg", textContent: "✕",
+          title: `Map ${folder.title} verwijderen`, ariaLabel: `Map ${folder.title} verwijderen` });
+        weg.addEventListener("click", event => { event.stopPropagation(); try { verwijderMap(folder); } catch (error) { report(error); } });
+        const vak = document.createElement("span");
+        vak.className = "eigen-map";
+        vak.append(button, weg);
+        return vak;
       });
     container.replaceChildren(...vast, ...eigen);
+  }
+
+  // ---- Eigen map verwijderen (v89) ----
+  // Er gaat nooit inhoud weg: de schriften en borden in de map gaan naar "Zonder map", PDF's blijven
+  // in de bibliotheek staan. De map zelf verdwijnt, ook op je andere apparaten: data.removedFolders
+  // ({title, at}) gaat mee in de sync (rij __folders__), zodat een ander apparaat hem niet terugzet.
+  // Maak je later weer een map met dezelfde naam, dan wint de nieuwste (createdAt tegen at).
+  const MAP_WEG_MAX = 200;
+  function mapIsWeg(title, createdAt = 0) {
+    const key = normalizedFolderTitle(title);
+    return (data.removedFolders || []).some(item => normalizedFolderTitle(item.title) === key && (Number(item.at) || 0) >= (Number(createdAt) || 0));
+  }
+  function vergeetMapWeg(title) {
+    const key = normalizedFolderTitle(title);
+    data.removedFolders = (data.removedFolders || []).filter(item => normalizedFolderTitle(item.title) !== key);
+  }
+  function haalMapWeg(folder, at) {
+    for (const doc of data.documents) if (doc.folderId === folder.id) doc.folderId = null;
+    data.folders = data.folders.filter(item => item.id !== folder.id);
+    vergeetMapWeg(folder.title);
+    data.removedFolders = [...(data.removedFolders || []), { title: folder.title, at }].slice(-MAP_WEG_MAX);
+  }
+  function verwijderMap(folder) {
+    finish();
+    const isVast = defaultFolders.some(definition => normalizedFolderTitle(definition.title) === normalizedFolderTitle(folder.title));
+    if (isVast) throw new Error("Een vaste werkmap kan niet weg.");
+    const inhoud = data.documents.filter(doc => doc.folderId === folder.id);
+    const vraag = inhoud.length
+      ? `Map "${folder.title}" verwijderen?\n\n${inhoud.length === 1 ? "Het schrift erin blijft bewaard en komt" : `De ${inhoud.length} schriften erin blijven bewaard en komen`} onder "Zonder map".`
+      : `Lege map "${folder.title}" verwijderen?`;
+    if (!window.confirm(vraag)) return;
+    const vorige = { folders: data.folders, removed: data.removedFolders, ids: inhoud.map(doc => doc.id) };
+    haalMapWeg(folder, Date.now());
+    if (!persist()) {
+      data.folders = vorige.folders;
+      data.removedFolders = vorige.removed;
+      for (const doc of data.documents) if (vorige.ids.includes(doc.id)) doc.folderId = folder.id;
+      throw new Error("Map niet verwijderd: lokale opslag mislukt.");
+    }
+    selectDocument();
+    notify(`Map "${folder.title}" is weg${inhoud.length ? `, de schriften staan onder "Zonder map"` : ""}.`, "Zet terug", () => {
+      if (!data.folders.some(item => item.id === folder.id)) data.folders.push({ ...folder, createdAt: Date.now() });
+      vergeetMapWeg(folder.title);
+      for (const doc of data.documents) if (vorige.ids.includes(doc.id) && !doc.folderId) doc.folderId = folder.id;
+      persist();
+      selectDocument();
+    });
   }
 
   // Eigen map openen: het laatst toegevoegde schrift of bord daarin, anders een nieuw notitieblad.
@@ -2499,7 +2551,8 @@
         const target = normalizedFolderTitle(title);
         let folder = data.folders.find(item => normalizedFolderTitle(item.title) === target);
         if (!folder) {
-          folder = { id: crypto.randomUUID(), title };
+          folder = { id: crypto.randomUUID(), title, createdAt: Date.now() };
+          vergeetMapWeg(title);
           data.folders.push(folder);
           if (!persist()) { data.folders = data.folders.filter(item => item !== folder); throw new Error("Map aanmaken mislukt: opslag vol."); }
         }
@@ -2537,7 +2590,9 @@
             empty: !doc.strokes.length && !(doc.textBlocks || []).length && !String(doc.text || "").trim() && !Object.keys(doc.formData || {}).length };
         });
         const custom = data.folders.filter(folder => !isDefault(folder)).map(folder => folder.title).sort();
-        docs.push({ id: "__folders__", kind: "meta", title: "Mappen", folder_title: null, json: JSON.stringify({ folders: custom }) });
+        const aangemaakt = Object.fromEntries(data.folders.filter(folder => !isDefault(folder) && folder.createdAt).map(folder => [folder.title, folder.createdAt]));
+        docs.push({ id: "__folders__", kind: "meta", title: "Mappen", folder_title: null,
+          json: JSON.stringify({ folders: custom, aangemaakt, removed: (data.removedFolders || []).slice().sort((a, b) => a.at - b.at) }) });
         for (const item of data.library || []) {
           docs.push({ id: `pdf-${item.id}`, kind: "meta", title: item.name.slice(0, 120), folder_title: item.folderTitle, json: JSON.stringify({ type: "pdf", ...item }) });
         }
@@ -2552,6 +2607,7 @@
           if (!title) return null;
           const key = normalizedFolderTitle(title);
           let folder = data.folders.find(item => normalizedFolderTitle(item.title) === key);
+          if (!folder && mapIsWeg(title)) return null;   // verwijderde map niet terugzetten (v89)
           if (!folder && data.folders.length < 100) {
             folder = { id: crypto.randomUUID(), title: String(title).slice(0, 120) };
             data.folders.push(folder);
@@ -2576,8 +2632,26 @@
             continue;
           }
           if (row.kind === "meta") {
-            for (const title of (row.data && Array.isArray(row.data.folders) ? row.data.folders : [])) {
-              if (typeof title === "string" && title.trim()) folderFor(title);
+            const meta = row.data || {};
+            // Eerst wat op een ander apparaat verwijderd is (v89), dan pas mappen toevoegen.
+            for (const weg of (Array.isArray(meta.removed) ? meta.removed : [])) {
+              if (!weg || typeof weg.title !== "string" || !weg.title.trim() || !Number.isFinite(Number(weg.at))) continue;
+              const key = normalizedFolderTitle(weg.title);
+              if (defaultFolders.some(definition => normalizedFolderTitle(definition.title) === key)) continue;
+              const hier = data.folders.find(item => normalizedFolderTitle(item.title) === key);
+              if (hier && (Number(hier.createdAt) || 0) > Number(weg.at)) continue;   // hier daarna opnieuw gemaakt
+              const bekend = (data.removedFolders || []).find(item => normalizedFolderTitle(item.title) === key);
+              if (hier) haalMapWeg(hier, Number(weg.at));
+              else if (!bekend || bekend.at < Number(weg.at)) { vergeetMapWeg(weg.title); data.removedFolders = [...(data.removedFolders || []), { title: weg.title.slice(0, 120), at: Number(weg.at) }].slice(-MAP_WEG_MAX); }
+            }
+            const aangemaakt = meta.aangemaakt && typeof meta.aangemaakt === "object" ? meta.aangemaakt : {};
+            for (const title of (Array.isArray(meta.folders) ? meta.folders : [])) {
+              if (typeof title !== "string" || !title.trim()) continue;
+              const nieuw = Number(aangemaakt[title]) || 0;
+              if (nieuw && !mapIsWeg(title, nieuw)) vergeetMapWeg(title);   // daar na het verwijderen opnieuw gemaakt
+              const id = folderFor(title);
+              const folder = id && data.folders.find(item => item.id === id);
+              if (folder && nieuw && !folder.createdAt) folder.createdAt = nieuw;
             }
             result[row.id] = "applied";
             changed = true;
@@ -2947,7 +3021,8 @@
         return;
       }
       const previousId = active().id;
-      const folder = { id: crypto.randomUUID(), title: clean };
+      const folder = { id: crypto.randomUUID(), title: clean, createdAt: Date.now() };
+      vergeetMapWeg(clean);
       data.folders.push(folder);
       const doc = M.createDocument("page", crypto.randomUUID());
       doc.folderId = folder.id;
