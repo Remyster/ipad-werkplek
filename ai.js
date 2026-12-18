@@ -147,6 +147,35 @@
     return sendBody({ provider: "gemini", task: "dictation", audio }, storage, request);
   }
 
+  // v90: betere herkenning. De oude vaste opdracht zei "verbeter niets stilletjes", waardoor
+  // Gemini letter voor letter las en bij twijfel brij gaf. Nu leest hij zoals een mens dat doet:
+  // per woord, in de context van de zin, met Remy's eigen vakwoorden en woordenlijst als hulp.
+  // Verzinnen mag nog steeds niet: echt onleesbaar blijft [onleesbaar].
+  const VAKTERMEN = ["PWN", "UF-RO", "DWAT", "AKF", "LWS", "WerkHub", "Werkplek", "pomp", "afsluiter", "terugslagklep",
+    "reinwaterkelder", "drukverhoging", "doorspuiten", "monstername", "storing", "werkbon", "installatie", "frequentieregelaar", "Velserbroek"];
+  function eigenWoorden(storage) {
+    try {
+      const list = JSON.parse(storage.getItem("remy-ipad-woorden") || "[]");
+      return Array.isArray(list) ? list.map(item => String(item && item.woord || "").trim()).filter(word => word && word.length <= 40) : [];
+    } catch (error) { return []; }
+  }
+  function readPrompt(extra = "", storage = localStorage) {
+    const words = [...new Set([...VAKTERMEN, ...eigenWoorden(storage)])];
+    let list = "";
+    for (const word of words) { if (list.length + word.length > 1800) break; list += (list ? ", " : "") + word; }
+    return ("Schrijf het handschrift in de afbeelding letterlijk uit. Het is Nederlands, geschreven met Apple Pencil door Remy, " +
+      "technicus bij drinkwaterbedrijf PWN. Lees per woord en gebruik de rest van de zin om twijfel tussen letters op te lossen " +
+      "(a/o, n/u, r/v, l/t, 1/l, 0/o). Kies bij twijfel het bestaande Nederlandse woord of de vakterm die in de zin past, " +
+      "maar verzin geen woorden die er niet staan. Getallen, maten, eenheden, datums en namen precies overnemen. " +
+      "Doorgestreepte woorden weglaten. Regeleinden behouden; een opsommingsteken of streepje wordt '- '. " +
+      "Echt onleesbaar: [onleesbaar]. Geef alleen de tekst, zonder uitleg of Markdown. " +
+      (extra ? extra + " " : "") +
+      "Woorden die Remy vaak gebruikt (alleen als hulp bij het lezen): " + list).slice(0, PROMPT_LIMIT);
+  }
+  async function readHandwriting(image, extra = "", storage = localStorage, request = fetch) {
+    return sendBody(boardQuestionBody(image, readPrompt(extra, storage)), storage, request);
+  }
+
   async function askBoard(image, prompt, storage = localStorage, request = fetch) {
     return sendBody(boardQuestionBody(image, prompt), storage, request);
   }
@@ -156,7 +185,8 @@
   window.AiChat = {
     PROVIDERS, PROMPT_LIMIT, ENDPOINT,
     validateProvider, validatePrompt, requireConsent, requestBody, answerText,
-    sessionToken, sendPrompt, cropInk, handwritingBody, boardQuestionBody, recognizeHandwriting, askBoard, transcribe
+    sessionToken, sendPrompt, cropInk, handwritingBody, boardQuestionBody, recognizeHandwriting, askBoard, transcribe,
+    readPrompt, readHandwriting
   };
 
   const dialog = document.getElementById("writing-ai-dialog");
@@ -232,6 +262,19 @@
         quickStatus.textContent = error.message;
         quickSend.disabled = true;
       }
+      try {
+        // v90: staat er al een lasso-selectie? Dan is dát het stuk; niet nog eens laten slepen.
+        const picked = recognizing && window.WorkplaceWriting?.readSelection ? window.WorkplaceWriting.readSelection() : null;
+        if (picked) {
+          selectedImage = cropInk(picked, { x: 0, y: 0, width: picked.width, height: picked.height });
+          preview.src = "data:image/png;base64," + selectedImage.data;
+          preview.hidden = false;
+          quickStatus.textContent = "Je lasso-selectie staat klaar. Vink toestemming aan en klik Herken.";
+        }
+      } catch (error) {
+        quickStatus.textContent = error.message;
+        quickSend.disabled = true;
+      }
       dialog.showModal();
       if (!recognizing) quickPrompt.focus();
     }
@@ -254,7 +297,12 @@
       preview.removeAttribute("src");
       preview.hidden = true;
       try {
-        selectedImage = cropInk(inkSource, region);
+        // v90: niet uit het verkleinde voorbeeld knippen, maar dat stuk opnieuw scherp tekenen.
+        const world = inkSource.inkWorld;
+        const sharp = world && window.WorkplaceWriting?.readRegion ? window.WorkplaceWriting.readRegion({
+          left: world.left + region.x / world.scale, top: world.top + region.y / world.scale,
+          right: world.left + (region.x + region.width) / world.scale, bottom: world.top + (region.y + region.height) / world.scale }) : null;
+        selectedImage = sharp ? cropInk(sharp, { x: 0, y: 0, width: sharp.width, height: sharp.height }) : cropInk(inkSource, region);
         preview.src = "data:image/png;base64," + selectedImage.data;
         preview.hidden = false;
         quickStatus.textContent = "Controleer het voorbeeld, vink toestemming aan en klik Herken.";
@@ -323,7 +371,7 @@
         quickStatus.textContent = recognizing ? "Gemini leest je selectie. Je kunt het venster sluiten en verder schrijven." : "Claude denkt na. Je kunt het venster sluiten en verder schrijven.";
         let answer;
         if (recognizing) {
-          answer = await recognizeHandwriting(selectedImage);
+          answer = await readHandwriting(selectedImage);
         } else if (boardCheckbox.checked) {
           const source = window.WorkplaceWriting.captureInk();
           const image = cropInk(source, { x: 0, y: 0, width: source.width, height: source.height });

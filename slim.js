@@ -176,7 +176,7 @@
       for (const { box, strokes, sig } of work.slice(0, 3)) {
         const canvas = W().inkFor(strokes);
         const image = window.AiChat.cropInk(canvas, { x: 0, y: 0, width: canvas.width, height: canvas.height });
-        const { title, note } = splitTask(await window.AiChat.recognizeHandwriting(image));
+        const { title, note } = splitTask(await (window.AiChat.readHandwriting || window.AiChat.recognizeHandwriting)(image));
         const current = doc.strokes.find(stroke => stroke.box && stroke.box.id === box.box.id);
         if (!current || current.box.done) continue;
         if (!title) { W().notify("Kon de tekst achter het vakje niet lezen. Schrijf iets duidelijker of gebruik Taak."); continue; }
@@ -460,7 +460,7 @@
       const canvas = W().documentCanvas(doc.id);
       if (!canvas) return;
       const image = window.AiChat.cropInk(canvas, { x: 0, y: 0, width: canvas.width, height: canvas.height });
-      const text = await window.AiChat.recognizeHandwriting(image);
+      const text = await (window.AiChat.readHandwriting || window.AiChat.recognizeHandwriting)(image);
       const fresh = W().listDocuments().find(item => item.id === doc.id);
       if (!fresh) return;
       const title = fresh.defaultTitle ? makeTitle(text) : "";

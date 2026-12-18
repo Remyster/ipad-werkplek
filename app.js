@@ -284,6 +284,58 @@
     if (gesture && gesture.ring && (gesture.tool === "eraser" || gesture.tool === "scratch-eraser")) drawEraserRing();
   }
 
+  // ---- v90: voorspelde inkt (zoals Freeform/PencilKit) ----
+  // Het scherm loopt altijd een frame of twee achter op de pen. iPadOS geeft via
+  // getPredictedEvents() een schatting van waar de pen zo meteen is. Dat stukje tekenen we op
+  // een los laagje en vegen het bij elke beweging weer weg: het voelt alsof de inkt direct
+  // uit de punt komt. Nooit opgeslagen, en hooguit ~20 px vooruit zodat het niet uit de bocht schiet.
+  let predictionShown = false;
+  const predictEnabled = (() => { try { return localStorage.getItem("remy-ipad-predict") !== "0"; } catch (error) { return true; } })();
+  function clearPrediction() {
+    if (!predictionShown || !$("predict-ink")) return;
+    clear("predict-ink");
+    predictionShown = false;
+  }
+  function drawPrediction(event) {
+    clearPrediction();
+    const stroke = gesture?.stroke;
+    if (!predictEnabled || !stroke || stroke.shape || gesture.quickOpen || !$("predict-ink") || typeof event.getPredictedEvents !== "function") return;
+    if (stroke.brush === "dashed" || stroke.brush === "highlighter") return;
+    let predicted;
+    try { predicted = event.getPredictedEvents(); } catch (error) { return; }
+    if (!predicted || !predicted.length) return;
+    const rect = $("drawing").getBoundingClientRect();
+    const last = stroke.points[stroke.points.length - 1];
+    const limit = 20 / active().view.scale;
+    const ctx = worldContext("predict-ink");
+    ctx.save();
+    ctx.strokeStyle = stroke.color;
+    ctx.lineWidth = stroke.width * (last.w || 1);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(last.x, last.y);
+    for (const sample of predicted.slice(0, 4)) {
+      const p = M.point(sample.clientX, sample.clientY, rect, active().view);
+      const d = Math.hypot(p.x - last.x, p.y - last.y);
+      if (d > limit) { ctx.lineTo(last.x + (p.x - last.x) * limit / d, last.y + (p.y - last.y) * limit / d); break; }
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+    predictionShown = true;
+  }
+
+  // Eén keer per sessie (en nooit meer na "Niet meer zeggen"): uitleg als iPadOS de pen inslikte.
+  let scribbleTipShown = false;
+  function scribbleTip() {
+    if (scribbleTipShown || (diagnostics.rescued || 0) < 2) return;
+    try { if (localStorage.getItem("remy-ipad-scribble-tip") === "1") return; } catch (error) { /* gewoon tonen */ }
+    scribbleTipShown = true;
+    notify("iPadOS slikte net een paar keer je pen in; de app heeft het opgevangen. Gebeurt het vaak? Zet Scribble uit: Instellingen → Apple Pencil → Scribble.",
+      "Niet meer zeggen", () => { try { localStorage.setItem("remy-ipad-scribble-tip", "1"); } catch (error) { /* alleen gemak */ } }, 15000);
+  }
+
   // Cirkel op de gumgrootte rond de pen, zodat zichtbaar is wat de gum raakt.
   function drawEraserRing() {
     const canvas = $("drawing");
@@ -331,7 +383,18 @@
     };
   }
 
-  function inkCanvas(strokes) {
+  // Voor herkenning (v90): zwarte inkt op wit, markeerstift weg, en zo groot geschaald dat een
+  // gewone letter ~40 pixels hoog is. Vroeger werd het hele blad op max 1600 px verkleind, en
+  // dan kwam klein handschrift op een lang blad als kruimels bij Gemini aan.
+  function readingScale(strokes) {
+    const heights = strokes.filter(stroke => !stroke.shape && stroke.brush !== "highlighter")
+      .map(stroke => { const b = strokeBounds(stroke); return b.bottom - b.top; }).filter(h => h > 1);
+    if (!heights.length) return 2;
+    return Math.max(1, Math.min(4, 40 / Math.max(4, percentile(heights, .6))));
+  }
+
+  function inkCanvas(strokes, options = {}) {
+    if (options.reading) strokes = strokes.filter(stroke => stroke.brush !== "highlighter" && !stroke.box);
     if (!strokes.length) {
       const empty = document.createElement("canvas");
       empty.width = empty.height = 8;
@@ -342,13 +405,16 @@
     }
     const bounds = strokes.map(strokeBounds);
     const margin = 24;
-    const left = Math.min(...bounds.map(value => value.left)) - margin;
-    const top = Math.min(...bounds.map(value => value.top)) - margin;
-    const right = Math.max(...bounds.map(value => value.right)) + margin;
-    const bottom = Math.max(...bounds.map(value => value.bottom)) + margin;
+    const c = options.clip;
+    const left = Math.max(c ? c.left - 8 : -Infinity, Math.min(...bounds.map(value => value.left)) - margin);
+    const top = Math.max(c ? c.top - 8 : -Infinity, Math.min(...bounds.map(value => value.top)) - margin);
+    const right = Math.min(c ? c.right + 8 : Infinity, Math.max(...bounds.map(value => value.right)) + margin);
+    const bottom = Math.min(c ? c.bottom + 8 : Infinity, Math.max(...bounds.map(value => value.bottom)) + margin);
     const worldWidth = Math.max(8, right - left);
     const worldHeight = Math.max(8, bottom - top);
-    const scale = Math.min(2, 1600 / Math.max(worldWidth, worldHeight));
+    const scale = options.reading
+      ? Math.min(readingScale(strokes), 2400 / Math.max(worldWidth, worldHeight))
+      : Math.min(2, 1600 / Math.max(worldWidth, worldHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(8, Math.ceil(worldWidth * scale));
     canvas.height = Math.max(8, Math.ceil(worldHeight * scale));
@@ -357,7 +423,15 @@
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-    for (const stroke of strokes) drawStroke(ctx, stroke);
+    if (options.clip) {
+      ctx.beginPath();
+      ctx.rect(options.clip.left, options.clip.top, options.clip.right - options.clip.left, options.clip.bottom - options.clip.top);
+      ctx.clip();
+    }
+    for (const stroke of strokes) drawStroke(ctx, options.reading
+      ? { ...stroke, color: "#111111", width: Math.max(1.6, Math.min(4, stroke.width)), brush: stroke.brush === "dashed" ? "pen" : stroke.brush }
+      : stroke);
+    canvas.inkWorld = { left, top, scale };
     return canvas;
   }
 
@@ -510,7 +584,7 @@
   }
 
   function updateDiagnostics() {
-    $("input-diagnostics").textContent = `Laatste invoer: ${diagnostics.last}. Pen: ${diagnostics.pen}; touch: ${diagnostics.touch}; muis: ${diagnostics.mouse}; onbekend: ${diagnostics.other}; genegeerd: ${diagnostics.ignored}; onderbroken: ${diagnostics.cancelled}. Alleen lokaal, niet opgeslagen.`;
+    $("input-diagnostics").textContent = `Laatste invoer: ${diagnostics.last}. Pen: ${diagnostics.pen}; touch: ${diagnostics.touch}; muis: ${diagnostics.mouse}; onbekend: ${diagnostics.other}; genegeerd: ${diagnostics.ignored}; onderbroken: ${diagnostics.cancelled}; gered (pen-loslaten of -neerzetten gemist): ${diagnostics.rescued || 0}. Alleen lokaal, niet opgeslagen.`;
     $("stroke-diagnostics").textContent = diagnostics.recent.length
       ? diagnostics.recent.map(item => `${item.type} / ${item.tool}: ${item.moves} bewegingen, ${item.samples} samples, ${item.points} tekenpunten; duur ${item.duration} ms; grootste ontvangstgat ${item.gap} ms; einde ${item.reason}.`).join("\n")
       : "Nog geen afgeronde streek. Maximaal de laatste 5; geen coordinaten of notitietekst.";
@@ -772,7 +846,7 @@
     renderedView = { ...doc.view };
     renderedHeight = rect.height;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    for (const id of ["drawing", "saved-drawing"]) {
+    for (const id of ["drawing", "saved-drawing", ...($("predict-ink") ? ["predict-ink"] : [])]) {
       const width = Math.round(rect.width * ratio);
       const height = Math.round(rect.height * ratio);
       if ($(id).width !== width || $(id).height !== height) {
@@ -1874,6 +1948,9 @@
     if (!gesture || (event && gesture.id !== event.pointerId)) return;
     const old = gesture;
     clearTimeout(old.holdTimer);
+    clearPrediction();
+    // Losgelaten terwijl het snelmenu openstond: dat stipje was "menu openen", geen inkt.
+    if (old.quickOpen && old.stroke) old.stroke = null;
     if (event && event.type === "pointerup" && old.stroke && old.stroke.shape) {
       // Herkende of gekozen vorm: het laatste penpunt bepaalt de grootte.
       const end = old.snapped ? snappedPoint(event) : M.point(event.clientX, event.clientY, $("drawing").getBoundingClientRect(), active().view);
@@ -2007,7 +2084,20 @@
   // Het blijft jouw handschrift: elke regel wordt alleen gedraaid, geschaald en verschoven als geheel.
   const percentile = (values, p) => { const sorted = values.slice().sort((a, b) => a - b); return sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(p * (sorted.length - 1))))]; };
 
-  function straightenLines(strokes, kind) {
+  // v90 "🪄 Netter": bovenop recht zetten ook per woord de lettergrootte gelijk trekken, de
+  // woordafstanden gelijkmatiger maken en het trillen uit elke lijn halen. Het blijft jouw
+  // handschrift (zoals Smart Script in Apple Notities): niets wordt vervangen door een lettertype.
+  function smoothInk(points) {
+    if (points.length < 5) return points;
+    let out = points;
+    for (let pass = 0; pass < 2; pass++) {
+      out = out.map((p, i) => i === 0 || i === out.length - 1 ? p
+        : { ...p, x: (out[i - 1].x + 2 * p.x + out[i + 1].x) / 4, y: (out[i - 1].y + 2 * p.y + out[i + 1].y) / 4 });
+    }
+    return out;
+  }
+
+  function straightenLines(strokes, kind, neat = false) {
     const info = strokes.map((stroke, index) => {
       const b = strokeBounds(stroke);
       return { index, stroke, b, cy: (b.top + b.bottom) / 2, h: b.bottom - b.top, ink: !stroke.shape && stroke.brush !== "highlighter" };
@@ -2070,16 +2160,53 @@
         const r = line.rotate(p);
         return { ...p, x: line.targetLeft + (r.x - line.left) * line.scale, y: line.targetBase + (r.y - line.baseline) * line.scale };
       };
-      for (const item of line.items) out.set(item.index, { ...item.stroke, points: item.stroke.points.map(move) });
+      if (!neat) {
+        for (const item of line.items) out.set(item.index, { ...item.stroke, points: item.stroke.points.map(move) });
+        continue;
+      }
+      // Netter: eerst alles recht, dan per woord.
+      const moved = line.items.map(item => {
+        const points = item.stroke.points.map(move);
+        const xs = points.map(p => p.x), ys = points.map(p => p.y);
+        return { item, points, left: Math.min(...xs), right: Math.max(...xs), ys, ink: item.ink };
+      }).sort((a, b) => a.left - b.left);
+      const wordGap = typical * .55 * line.scale;
+      const words = [];
+      for (const m of moved) {
+        const word = words[words.length - 1];
+        if (word && m.left - word.right < wordGap) { word.parts.push(m); word.right = Math.max(word.right, m.right); }
+        else words.push({ parts: [m], left: m.left, right: m.right });
+      }
+      const lineBody = target;
+      const gaps = words.slice(1).map((word, i) => word.left - words[i].right);
+      const gapTarget = gaps.length ? Math.max(wordGap, percentile(gaps, .5)) : 0;
+      let shift = 0;
+      words.forEach((word, i) => {
+        if (i > 0) {
+          const gap = gaps[i - 1];
+          // Halverwege naar de gewone woordafstand, en nooit een woord tegen het vorige aan.
+          shift += Math.max(wordGap, gap + (gapTarget - gap) * .5) - gap;
+        }
+        const ys = word.parts.filter(m => m.ink).flatMap(m => m.ys);
+        const body = ys.length ? Math.max(3, percentile(ys, .85) - percentile(ys, .15)) : lineBody;
+        const k = Math.max(.85, Math.min(1.18, Math.pow(lineBody / body, .6)));
+        const base = line.targetBase, x0 = word.left, dx = shift;
+        for (const m of word.parts) {
+          const points = m.points.map(p => ({ ...p, x: x0 + dx + (p.x - x0) * k, y: base + (p.y - base) * k }));
+          out.set(m.item.index, { ...m.item.stroke, points: m.item.ink ? smoothInk(points) : points });
+        }
+        // Een woord dat groter werd duwt de rest iets op.
+        shift += (k - 1) * (word.right - x0);
+      });
     }
     return { strokes: strokes.map((stroke, index) => out.get(index) || stroke), lines: lines.length };
   }
 
-  function straightenSelection() {
+  function straightenSelection(neat = false) {
     if (!selection?.indexes?.length) { notify("Selecteer eerst handschrift met de lasso."); return; }
     const doc = active();
     const picked = selection.indexes.filter(index => doc.strokes[index]);
-    const result = straightenLines(picked.map(index => doc.strokes[index]), doc.kind);
+    const result = straightenLines(picked.map(index => doc.strokes[index]), doc.kind, neat === true);
     if (!result) { notify("Geen handschrift in de selectie om recht te zetten."); return; }
     remember(doc.strokes.slice(), (doc.textBlocks || []).slice());
     const strokes = doc.strokes.slice();
@@ -2087,7 +2214,8 @@
     doc.strokes = strokes;
     persist();
     render();
-    notify(`📏 ${result.lines} regel${result.lines === 1 ? "" : "s"} recht gezet.`, "Ongedaan", () => $("undo")?.click());
+    notify(neat === true ? `🪄 ${result.lines} regel${result.lines === 1 ? "" : "s"} netter gemaakt.` : `📏 ${result.lines} regel${result.lines === 1 ? "" : "s"} recht gezet.`,
+      "Ongedaan", () => $("undo")?.click());
   }
 
   // ---- ✨ Netjes: spelling verbeteren (Nederlands) ----
@@ -2130,9 +2258,10 @@
       }
       if (strokes.length) {
         if (blocks.length >= 100) throw new Error("Maximaal 100 tekstblokken per blad. Maak een nieuw blad.");
-        const canvas = inkCanvas(strokes);
+        const canvas = inkCanvas(strokes, { reading: true });
         const image = window.AiChat.cropInk(canvas, { x: 0, y: 0, width: canvas.width, height: canvas.height });
-        written = cleanAnswer(await window.AiChat.askBoard(image, "Schrijf het handschrift uit. " + TIDY_RULES + " Onleesbare woorden: [onleesbaar]."));
+        written = cleanAnswer(await window.AiChat.readHandwriting(image,
+          "Verbeter daarna alleen spelling, hoofdletters en leestekens volgens de Nederlandse spelling; woorden en betekenis blijven gelijk."));
         if (written) blocks.push({ text: written.slice(0, 20000), x: bounds.left, y: bounds.bottom + 20 });
       }
       if (active() !== doc) throw new Error("Je bent van blad gewisseld; er is niets veranderd.");
@@ -2739,7 +2868,7 @@
       documentCanvas(id) {
         const doc = data.documents.find(item => item.id === id);
         if (!doc || doc.formType) return null;
-        return doc.strokes.length ? inkCanvas(doc.strokes) : null;
+        return doc.strokes.length ? inkCanvas(doc.strokes, { reading: true }) : null;
       },
       setTranscript(id, transcript, title) {
         const doc = data.documents.find(item => item.id === id);
@@ -2790,7 +2919,7 @@
         const strokes = doc.strokes.filter(stroke => stroke !== exclude && !stroke.box && M.intersectsBounds(strokeBounds(stroke), rect));
         return strokes.length ? { canvas: inkCanvas(strokes), count: strokes.length } : null;
       },
-      inkFor(strokes) { return inkCanvas(strokes); },
+      inkFor(strokes) { return inkCanvas(strokes, { reading: true }); },
       hasTypedSelection() { return !isMeasurement() && !!selection?.blocks?.length; },
       activeDocument() { return isMeasurement() ? null : active(); },
       selectedStrokes() {
@@ -2868,6 +2997,23 @@
         finish();
         if (isMeasurement()) throw new Error("Open een schrift of whiteboard om handschrift te selecteren.");
         return inkCanvas(active().strokes);
+      },
+      // Herkennen (v90): het gekozen stuk opnieuw tekenen op leesformaat, alleen met de streken die erin vallen.
+      readRegion(rect) {
+        const doc = active();
+        if (!doc || isMeasurement(doc)) throw new Error("Open een schrift of whiteboard om handschrift te herkennen.");
+        const strokes = doc.strokes.filter(stroke => {
+          const b = strokeBounds(stroke);
+          return b.right >= rect.left && b.left <= rect.right && b.bottom >= rect.top && b.top <= rect.bottom;
+        });
+        if (!strokes.length) throw new Error("Geen peninkt in dit stuk. Sleep over je geschreven tekst.");
+        return inkCanvas(strokes, { reading: true, clip: rect });
+      },
+      readSelection() {
+        if (!hasSelection()) return null;
+        const doc = active();
+        const strokes = selection.indexes.map(index => doc.strokes[index]).filter(Boolean);
+        return strokes.length ? inkCanvas(strokes, { reading: true }) : null;
       },
       // Voor "Opslaan als taak": de lasso-selectie (of anders het hele blad) als plaatje plus getypte tekst.
       captureSelection() {
@@ -3223,13 +3369,10 @@
     const quickTools = $("quick-tools");
     const hideQuickTools = () => { quickTools.hidden = true; };
     const showQuickTools = (clientX, clientY) => {
-      if (gesture?.stroke) {
-        const pointerId = gesture.id;
-        gesture.stroke = null;
-        gesture = null;
-        clear("drawing");
-        if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
-      }
+      // v90: de streek wordt niet meer weggegooid. Schrijf je na het stilhouden gewoon verder,
+      // dan gaat het menu weer dicht en loopt je lijn door. Alleen als je loslaat terwijl het
+      // menu openstaat, telt dat stipje niet als inkt.
+      if (gesture?.stroke) gesture.quickOpen = { x: clientX, y: clientY };
       quickPoint = M.point(clientX, clientY, $("drawing").getBoundingClientRect(), active().view);
       const rect = $("surface").getBoundingClientRect();
       quickTools.style.left = `${Math.max(10, Math.min(rect.width - 340, clientX - rect.left))}px`;
@@ -3267,7 +3410,14 @@
     selectionMenu.querySelector("[data-sel='copy']")?.addEventListener("click", () => copySelection(false));
     selectionMenu.querySelector("[data-sel='cut']")?.addEventListener("click", () => copySelection(true));
     selectionMenu.querySelector("[data-sel='tidy']")?.addEventListener("click", tidySelection);
-    selectionMenu.querySelector("[data-sel='straighten']")?.addEventListener("click", straightenSelection);
+    selectionMenu.querySelector("[data-sel='straighten']")?.addEventListener("click", () => straightenSelection(false));
+    selectionMenu.querySelector("[data-sel='neat']")?.addEventListener("click", () => straightenSelection(true));
+    quickTools.querySelector("[data-quick-neat]")?.addEventListener("click", () => {
+      hideQuickTools();
+      if (hasSelection()) { straightenSelection(true); return; }
+      activateTool("select-ink");
+      notify("🪄 Omcirkel wat je netter wilt hebben; daarna staat 🪄 Netter in het menuutje.");
+    });
     $("text-tidy")?.addEventListener("click", tidyNotes);
     selectionMenu.querySelectorAll("[data-sel-task]").forEach(button => button.addEventListener("click", () => {
       // Zit er precies één taakvakje in de lasso, dan wordt de selectie de taak van dat vakje.
@@ -3327,10 +3477,19 @@
     $("writing")?.addEventListener("selectstart", event => {
       if (event.target instanceof Element && !event.target.closest("input, textarea, select")) event.preventDefault();
     });
+    if (!$("predict-ink")) {
+      const predict = document.createElement("canvas");
+      predict.id = "predict-ink";
+      predict.setAttribute("aria-hidden", "true");
+      canvas.before(predict);
+    }
     canvas.addEventListener("touchstart", event => event.preventDefault(), { passive: false });
     canvas.addEventListener("touchmove", event => event.preventDefault(), { passive: false });
     canvas.addEventListener("contextmenu", event => event.preventDefault());
-    canvas.addEventListener("pointerdown", event => {
+    // v90: setPointerCapture gooit een fout als iPadOS de pen al "kwijt" is (na Scribble of een
+    // systeemgebaar). Zonder deze vangst brak het neerzetten halverwege af en schreef de pen niks.
+    const capture = id => { try { canvas.setPointerCapture(id); } catch (error) { diagnostics.captureFailed = (diagnostics.captureFailed || 0) + 1; } };
+    const onPointerDown = (event, rescued = false) => {
       event.preventDefault();
       hideQuickTools();
       const pageSelection = window.getSelection();
@@ -3349,7 +3508,7 @@
         // Een tweede aanraking (handpalm) mag een lopende gumbeweging niet afbreken.
         const erasing = gesture && gesture.type === "touch" && (gesture.tool === "eraser" || gesture.tool === "scratch-eraser");
         if (touches.size >= 2 && !erasing && (!gesture || gesture.type !== "pen")) {
-          canvas.setPointerCapture(event.pointerId);
+          capture(event.pointerId);
           startPinch();
           updateDiagnostics();
           return;
@@ -3368,13 +3527,22 @@
         clear("drawing");
         livePoints = 0;
       }
-      if (gesture || event.button !== 0 || kind === "other") {
+      if (gesture && !rescued && (kind === "pen" || kind === "mouse") && gesture.type === event.pointerType && gesture.id !== event.pointerId) {
+        // v90: een pen (of muis) kan maar op één plek tegelijk zijn. Staat er nog een streek "open",
+        // dan heeft iPadOS het loslaten ingeslikt (Scribble, systeemgebaar). Vroeger negeerde de app
+        // daarna elke nieuwe streek: "de pen schrijft niks". Nu wordt de oude netjes afgesloten.
+        diagnostics.rescued = (diagnostics.rescued || 0) + 1;
+        finish(null, "loslaten gemist");
+        scribbleTip();
+      }
+      const button = rescued ? 0 : event.button;
+      if (gesture || button !== 0 || kind === "other") {
         diagnostics.ignored++;
         updateDiagnostics();
         return;
       }
       updateDiagnostics();
-      canvas.setPointerCapture(event.pointerId);
+      capture(event.pointerId);
       const point = M.point(event.clientX, event.clientY, canvas.getBoundingClientRect(), active().view);
       const now = performance.now();
       // Tekst-tool: tikken (vinger, pen of muis) opent het typen; slepen schuift het blad.
@@ -3443,8 +3611,17 @@
       }
       livePoints = 0;
       drawLive();
-    });
+    };
+    canvas.addEventListener("pointerdown", event => onPointerDown(event));
     canvas.addEventListener("pointermove", event => {
+      // v90: penbeweging mét contact maar zonder dat er een streek loopt = iPadOS heeft de
+      // pointerdown ingeslikt (bekend Scribble-probleem in Safari). Begin de streek dan hier.
+      if (!gesture && !pinch && event.pointerType === "pen" && (event.buttons & 1) && quickTools.hidden) {
+        diagnostics.rescued = (diagnostics.rescued || 0) + 1;
+        onPointerDown(event, true);
+        scribbleTip();
+        return;
+      }
       if (event.pointerType === "touch" && touches.has(event.pointerId)) touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (pinch && touches.size >= 2) {
         event.preventDefault();
@@ -3460,6 +3637,11 @@
         clearTimeout(longPressTimer);
         longPressTimer = null;
         longPressOrigin = null;
+      }
+      if (gesture.quickOpen && Math.hypot(event.clientX - gesture.quickOpen.x, event.clientY - gesture.quickOpen.y) > 12) {
+        // Toch verder geschreven na het stilhouden: menu dicht, lijn loopt door.
+        gesture.quickOpen = null;
+        hideQuickTools();
       }
       const now = performance.now();
       gesture.metrics.moves++;
@@ -3481,6 +3663,7 @@
         const lastSample = events[events.length - 1];
         if (lastSample && (lastSample.clientX !== event.clientX || lastSample.clientY !== event.clientY)) addSamples([event]);
         drawLive();
+        drawPrediction(event);
         // Pen stilhouden aan het eind (± een halve seconde): vorm herkennen. Kleine trillingen tellen niet als bewegen.
         if (snapShapes && gesture.stroke.brush !== "highlighter") {
           const hold = gesture.hold;
@@ -3668,6 +3851,7 @@
     if (!gesture || gesture !== owner || !gesture.stroke || gesture.stroke.shape) return;
     const found = M.recognizeShape(gesture.stroke.points);
     if (!found) return;
+    clearPrediction();
     gesture.stroke.shape = found.shape;
     gesture.stroke.points = [found.a, found.b];
     const dx = Math.abs(found.b.x - found.a.x), dy = Math.abs(found.b.y - found.a.y);

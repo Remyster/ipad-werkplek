@@ -179,7 +179,7 @@ input[type="checkbox"] { width: 20px; height: 20px; vertical-align: middle; }
 .finger-option { margin: 12px 0; }
 #drawing-help { color: #50645c; font-size: .85rem; }
 #surface { position: relative; height: 85dvh; min-height: 450px; border: 1px solid #b4c4b9; border-radius: 12px; overflow: hidden; background: white; margin-bottom: 16px; }
-#drawing, #saved-drawing { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+#drawing, #saved-drawing, #predict-ink { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 #saved-drawing { pointer-events: none; }
 #drawing { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #quick-tools { position: absolute; z-index: 4; width: min(330px, calc(100% - 20px)); padding: 10px; border: 1px solid #8ca49d; border-radius: 14px; background: #fff; box-shadow: 0 10px 28px rgb(23 60 57 / 24%); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -770,3 +770,4 @@ body.hub-vol-open { overflow: hidden; }
 .folder-grid .map-weg { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: rgba(0,0,0,.06); color: #8a3b2e; font-size: .85rem; line-height: 1; display: grid; place-items: center; }
 .folder-grid .map-weg:hover { background: rgba(192,57,43,.15); }
 .folder-grid .eigen-map > button.active + .map-weg { color: #fff; background: rgba(255,255,255,.22); }
+#predict-ink { pointer-events: none; }
