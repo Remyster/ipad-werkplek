@@ -2301,24 +2301,52 @@
   function renderFolderButtons() {
     const container = $("folder-buttons");
     if (!container || !data) return;
-    // De map "📥 Uit de Dump" staat sinds v87 niet meer tussen de werkmappen maar als eigen knop
-    // 📥 Dump notities naast 🔐 Kluis (renderDumpNotities). De map zelf en zijn bladen blijven bestaan.
-    container.replaceChildren(...defaultFolders.filter(definition => !definition.inbox).map(definition => {
-      const folder = fixedFolder(definition);
+    const knop = (title, isActive, open) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.dataset.folderKey = definition.key;
-      button.textContent = definition.title;
-      button.title = `Open ${definition.title}`;
-      const activeFolder = !!folder && active() && active().folderId === folder.id;
-      button.classList.toggle("active", activeFolder);
-      button.setAttribute("aria-pressed", String(activeFolder));
-      button.addEventListener("click", () => {
-        try { openFixedFolder(definition); }
-        catch (error) { report(error); }
-      });
+      button.textContent = title;
+      button.title = `Open ${title}`;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
+      button.addEventListener("click", () => { try { open(); } catch (error) { report(error); } });
       return button;
-    }));
+    };
+    // De map "📥 Uit de Dump" staat sinds v87 niet meer tussen de werkmappen maar als eigen knop
+    // 📥 Dump notities naast 🔐 Kluis (renderDumpNotities). De map zelf en zijn bladen blijven bestaan.
+    const vast = defaultFolders.filter(definition => !definition.inbox).map(definition => {
+      const folder = fixedFolder(definition);
+      const button = knop(definition.title, !!folder && active() && active().folderId === folder.id, () => openFixedFolder(definition));
+      button.dataset.folderKey = definition.key;
+      return button;
+    });
+    // v88: eigen mappen (＋ Map) staan er ook bij, na de vaste, op alfabet.
+    const vasteTitels = new Set(defaultFolders.map(definition => normalizedFolderTitle(definition.title)));
+    const eigen = data.folders
+      .filter(folder => folder.title && !vasteTitels.has(normalizedFolderTitle(folder.title)))
+      .sort((a, b) => a.title.localeCompare(b.title, "nl"))
+      .map(folder => {
+        const button = knop(folder.title, !!active() && active().folderId === folder.id, () => openEigenMap(folder));
+        button.dataset.folderId = folder.id;
+        button.classList.add("eigen-map");
+        return button;
+      });
+    container.replaceChildren(...vast, ...eigen);
+  }
+
+  // Eigen map openen: het laatst toegevoegde schrift of bord daarin, anders een nieuw notitieblad.
+  function openEigenMap(folder) {
+    finish();
+    const bladen = data.documents.filter(item => item.folderId === folder.id && !item.formType && (item.kind === "page" || item.kind === "board"));
+    let doc = bladen[bladen.length - 1] || data.documents.filter(item => item.folderId === folder.id).pop();
+    if (!doc) {
+      doc = M.createDocument("page", crypto.randomUUID());
+      doc.folderId = folder.id;
+      doc.title = `${folder.title} - notities`;
+      data.documents.push(doc);
+    }
+    data.activeId = doc.id;
+    if (!persist()) throw new Error(`Map ${folder.title} kon niet worden geopend.`);
+    selectDocument();
   }
 
   // 📥 Dump notities (v87): alle schriftbladen in de map "📥 Uit de Dump", nieuwste bovenaan.
