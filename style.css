@@ -771,3 +771,42 @@ body.hub-vol-open { overflow: hidden; }
 .folder-grid .map-weg:hover { background: rgba(192,57,43,.15); }
 .folder-grid .eigen-map > button.active + .map-weg { color: #fff; background: rgba(255,255,255,.22); }
 #predict-ink { pointer-events: none; }
+
+/* 📈 Meetdata (v91) */
+.meetdata-uitleg { color: #4a5d58; margin: 0 0 10px; }
+#meetdata-status { padding: 8px 12px; border-radius: 10px; background: #eef4f1; margin: 0 0 10px; }
+#meetdata-status.fout { background: #fbd6d2; color: #7a1d17; }
+.meetdata-filter { display: grid; gap: 10px; margin-bottom: 14px; }
+.md-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.md-chip { min-height: 34px; padding: 4px 12px; border-radius: 999px; border: 1px solid #b8c9c2; background: #fff; color: #18312f; }
+.md-chip[aria-pressed="true"] { background: #2a6f97; border-color: #2a6f97; color: #fff; }
+.md-chip.md-alle { border-style: dashed; }
+.md-rij { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.md-rij label { display: flex; gap: 6px; align-items: center; }
+#meetdata-aantal { color: #4a5d58; }
+.md-grafiek { background: #fff; border-radius: 14px; border: 1px solid rgba(0,0,0,.08); padding: 10px 12px; margin-bottom: 14px; }
+.md-grafiek h4 { margin: 4px 0 8px; }
+.md-grafiek svg { width: 100%; max-width: 760px; height: auto; display: block; }
+.md-as { font-size: 12px; fill: #4a5d58; }
+.md-waarde { font-size: 12px; fill: #18312f; font-weight: 600; }
+.md-n { font-weight: 400; fill: #7a8a86; }
+.md-staaf { fill: #2a6f97; }
+.md-nul, .md-raster { stroke: #d5dfdb; stroke-width: 1; }
+.md-legenda { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .85rem; color: #4a5d58; margin-top: 6px; }
+.md-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+.md-tabel { overflow-x: auto; background: #fff; border-radius: 14px; border: 1px solid rgba(0,0,0,.08); }
+.md-tabel table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+.md-tabel th, .md-tabel td { padding: 7px 9px; border-bottom: 1px solid #edf1ef; text-align: left; white-space: nowrap; }
+.md-tabel th { position: sticky; top: 0; background: #f6f8f7; font-weight: 600; }
+.md-tabel th small { display: block; font-weight: 400; color: #7a8a86; }
+.md-tabel .getal { text-align: right; font-variant-numeric: tabular-nums; }
+.md-tabel td.md-actief { background: #eef5fa; font-weight: 600; }
+.md-tabel tbody tr { cursor: pointer; }
+.md-geengps { color: #b35c00; font-size: .85rem; }
+.meetdata-leeg { color: #7a8a86; padding: 8px 10px; }
+.md-detail { position: fixed; right: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); max-height: 70vh; overflow: auto; background: #fff; border-radius: 14px; box-shadow: 0 10px 30px rgb(0 0 0 / 25%); padding: 12px 14px; z-index: 40; }
+.md-detail-kop { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.md-detail-kop button { min-height: 32px; }
+.md-detail dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+.md-detail dt { color: #4a5d58; }
+.md-detail dd { margin: 0; font-variant-numeric: tabular-nums; }

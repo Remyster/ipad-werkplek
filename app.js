@@ -2343,7 +2343,7 @@
     touches.clear();
     document.body.classList.remove("writing-focus");
     setFocusLabel(false);
-    for (const section of ["today", "writing", "werk", "kluis", "dumpnotes"]) { const element = $(section); if (element) element.hidden = section !== name; }
+    for (const section of ["today", "writing", "werk", "kluis", "dumpnotes", "meetdata"]) { const element = $(section); if (element) element.hidden = section !== name; }
     document.querySelectorAll("[data-tab]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.tab === name)));
     if (name === "writing" && !blocked) render();
     if (name === "dumpnotes" && !blocked) renderDumpNotities();

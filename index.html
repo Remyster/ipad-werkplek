@@ -33,6 +33,7 @@
   <script src="./woord.js" defer></script>
   <script src="./werkbeschrijvingen.js" defer></script>
   <script src="./kluis.js" defer></script>
+  <script src="./meetdata.js" defer></script>
   <script src="./week.js" defer></script>
   <script src="./bijlagen.js" defer></script>
   <script src="./vraag.js" defer></script>
@@ -70,6 +71,7 @@ html.app-in-frame .app-wissel{display:none}
     <button data-tab="werk" aria-pressed="false">📘 Werkdocumenten</button>
     <button data-tab="kluis" aria-pressed="false">🔐 Kluis</button>
     <button data-tab="dumpnotes" aria-pressed="false">📥 Dump notities</button>
+    <button data-tab="meetdata" aria-pressed="false">📈 Meetdata</button>
   </nav>
   <div id="error" role="alert" hidden></div>
   <aside id="update-status" role="status" hidden>Nieuwe appversie beschikbaar. Rond je penstreek af en herlaad de pagina om de update te gebruiken. Je lokale notities blijven bewaard.</aside>
@@ -355,6 +357,24 @@ html.app-in-frame .app-wissel{display:none}
       <div class="section-heading"><h2>📥 Dump notities</h2><span id="dumpnotes-aantal"></span></div>
       <p class="dumpnotes-uitleg">Notities uit de WerkHub-Dump en uit NotitieHub. Nieuwste bovenaan. Tik om te lezen of erop te schrijven.</p>
       <ul id="dumpnotes-lijst" class="dumpnotes-lijst"></ul>
+    </section>
+    <section id="meetdata" hidden>
+      <div class="section-heading"><h2>📈 Meetdata LWS</h2><button type="button" id="meetdata-ververs">↻ Ververs</button></div>
+      <p class="meetdata-uitleg">Kor-sonde (YSI EXO). Alleen lezen, rechtstreeks uit metingen.csv. <span id="meetdata-info"></span></p>
+      <p id="meetdata-status" role="status" hidden></p>
+      <div class="meetdata-filter">
+        <div id="meetdata-locaties" class="md-chips" aria-label="Locaties"></div>
+        <div class="md-rij">
+          <label>Van <input type="date" id="meetdata-van"></label>
+          <label>Tot <input type="date" id="meetdata-tot"></label>
+          <button type="button" id="meetdata-wis-datum">Alle datums</button>
+          <label>Grafiek <select id="meetdata-param"></select></label>
+          <span id="meetdata-aantal"></span>
+        </div>
+      </div>
+      <div id="meetdata-grafiek" class="md-grafiek"></div>
+      <div id="meetdata-tabel" class="md-tabel"></div>
+      <div id="meetdata-detail" class="md-detail" hidden></div>
     </section>
     <section id="kluis" hidden>
       <div class="section-heading"><h2>🔐 Kluis</h2></div>
