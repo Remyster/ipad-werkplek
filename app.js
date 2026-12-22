@@ -1062,7 +1062,7 @@
     // Meetwaarden (pH, EGV, O2 …): meteen het cijfertoetsenbord. "/" (bv. O2 95/8,9), "," en ":"
     // staan daar niet altijd op, dus die komen als knopjes boven het veld (cijferHulp).
     // Ook de tijd- en datumvakjes (debietmeters, start SDI): daar mist de : of / anders.
-    if (/^measure\./.test(key) || /^meter\.\w+\.(value|time|date)$/.test(key) || key === "sdi.start") {
+    if (/^measure\./.test(key) || /^meter\.\w+\.(value|time|date)$/.test(key) || /^sdi\.start(\.\d)?$/.test(key)) {
       input.inputMode = "decimal";
       input.autocomplete = "off";
       input.spellcheck = false;
@@ -1070,6 +1070,39 @@
       input.classList.add("cijferveld");
     }
     return input;
+  }
+
+  // Datumvakje in een tabel: kiezer zoals bij Bezoekgegevens, plus "vandaag". Eerder getypte
+  // datums (22-12, 22/12/2026) worden omgezet om te tonen; lukt dat niet, dan blijft het een
+  // gewoon tekstvak zodat er niets onzichtbaar wordt.
+  function isoDatum(tekst) {
+    const t = String(tekst || "").trim();
+    if (!t || /^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+    const m = t.match(/^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2,4}))?$/);
+    if (!m) return null;
+    let jaar = m[3] ? Number(m[3]) : new Date().getFullYear();
+    if (jaar < 100) jaar += 2000;
+    const dag = Number(m[1]), maand = Number(m[2]);
+    if (maand < 1 || maand > 12 || dag < 1 || dag > 31) return null;
+    return `${jaar}-${String(maand).padStart(2, "0")}-${String(dag).padStart(2, "0")}`;
+  }
+  function dateCell(key) {
+    const iso = isoDatum(fieldValue(key));
+    if (iso === null) return measurementCell(key);
+    const box = document.createElement("span");
+    box.className = "datum-cel";
+    const input = document.createElement("input");
+    input.type = "date";
+    input.dataset.measureField = key;
+    input.value = iso;
+    const knop = Object.assign(document.createElement("button"), { type: "button", textContent: "vandaag", title: "Datum van vandaag invullen" });
+    knop.addEventListener("click", () => {
+      const nu = new Date();
+      input.value = `${nu.getFullYear()}-${String(nu.getMonth() + 1).padStart(2, "0")}-${String(nu.getDate()).padStart(2, "0")}`;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    box.append(input, knop);
+    return box;
   }
 
   // Knopjes boven een cijferveld: / , : -  (één balkje, verhuist mee naar het veld met focus).
@@ -1107,7 +1140,7 @@
       const veld = event.target;
       if (veld instanceof HTMLInputElement && veld.classList.contains("cijferveld")) {
         const k = veld.dataset.measureField || "";
-        bar.querySelector(".cijfer-nu").hidden = !/(^measure\.time\.|\.time$|^sdi\.start$)/.test(k);
+        bar.querySelector(".cijfer-nu").hidden = !/(^measure\.time\.|\.time$|^sdi\.start(\.\d)?$)/.test(k);
         veld.parentElement.classList.add("cijfer-plek"); veld.parentElement.append(bar);
       }
     });
@@ -1147,21 +1180,24 @@
       table(["Parameter", "Punt 1", "Punt 2", "Punt 3", "Punt 4", "Punt 5"], rows));
     container.append(heading("Waterdebietmeters"),
       table(["Meter", "Datum", "Tijd", "Stand / debiet"], [
-        ["INF waterdebietmeter", measurementCell("meter.inf.date"), measurementCell("meter.inf.time"), measurementCell("meter.inf.value")],
-        ["EFF waterdebietmeter", measurementCell("meter.eff.date"), measurementCell("meter.eff.time"), measurementCell("meter.eff.value")]
+        ["INF waterdebietmeter", dateCell("meter.inf.date"), measurementCell("meter.inf.time"), measurementCell("meter.inf.value")],
+        ["EFF waterdebietmeter", dateCell("meter.eff.date"), measurementCell("meter.eff.time"), measurementCell("meter.eff.value")]
       ]));
+    // SDI/MFI per monsterpunt, net als de metingen hierboven: kolom per punt, korte vakjes.
+    const sdiRijen = [
+      ["Tijdstip start", "start"], ["SDI 5 (%/min)", "sdi5"], ["SDI 10 (%/min)", "sdi10"], ["SDI 15 (%/min)", "sdi15"],
+      ["MFI (s/L²)", "mfi"], ["SDI+", "sdiplus"], ["SDIv", "sdiv"], ["Watertemperatuur (C)", "temp"]
+    ];
     container.append(heading("SDI / MFI (BKKT Tester)"), sdiStappenplan(),
-      table(["Wat", "Waarde"], [
-        ["Monsterpunt", measurementCell("sdi.punt")],
-        ["Tijdstip start", measurementCell("sdi.start")],
-        ["SDI 5 (%/min)", measurementCell("measure.sdi.sdi5")],
-        ["SDI 10 (%/min)", measurementCell("measure.sdi.sdi10")],
-        ["SDI 15 (%/min)", measurementCell("measure.sdi.sdi15")],
-        ["MFI (s/L²)", measurementCell("measure.sdi.mfi")],
-        ["SDI+", measurementCell("measure.sdi.sdiplus")],
-        ["SDIv", measurementCell("measure.sdi.sdiv")],
-        ["Watertemperatuur (C)", measurementCell("measure.sdi.temp")]
-      ]));
+      table(["Wat", ...points.map(([nr, code]) => `Punt ${nr} · ${code}`)],
+        sdiRijen.map(([label, key]) => [label, ...points.map(([nr]) =>
+          measurementCell(key === "start" ? `sdi.start.${nr}` : `measure.sdi.${key}.${nr}`))])));
+    // Oude formulieren hadden één SDI-meting met een los "Monsterpunt"-vak: die blijft zichtbaar en bewerkbaar.
+    const oudeSdi = [["Monsterpunt", "sdi.punt"], ["Tijdstip start", "sdi.start"], ...sdiRijen.slice(1).map(([label, key]) => [label, `measure.sdi.${key}`])];
+    if (oudeSdi.some(([, key]) => String(fieldValue(key) ?? "").trim())) {
+      container.append(heading("Eerdere SDI-invoer (één monsterpunt)"),
+        table(["Wat", "Waarde"], oudeSdi.map(([label, key]) => [label, measurementCell(key)])));
+    }
     const sdiCheck = document.createElement("div");
     sdiCheck.className = "check-row";
     sdiCheck.append(checkbox("sdi.usb", "Opgeslagen op USB (SAVE)"), checkbox("sdi.spoelfilter", "Spoelfilter teruggezet"),

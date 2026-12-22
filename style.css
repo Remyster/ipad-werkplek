@@ -820,3 +820,8 @@ li.dumpnote-open { cursor: default; gap: 8px; }
 .dumpnote-knoppen { display: flex; gap: 8px; flex-wrap: wrap; }
 .dumpnote-klaar { background: #2e6b4f; color: #fff; border-color: #2e6b4f; }
 .md-kop-knoppen { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Datumkiezer met "vandaag" in een meettabel (debietmeters) */
+.measurement-sheet .datum-cel { display: flex; gap: 6px; align-items: center; }
+.measurement-sheet .datum-cel input { min-width: 140px; }
+.measurement-sheet .datum-cel button { min-height: 36px; padding: 2px 10px; border-radius: 8px; border: 0; background: #f4c96b; color: #1d2b28; font-weight: 700; white-space: nowrap; }
