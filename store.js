@@ -9,11 +9,30 @@
   let pending = null;
   let writing = null;
   let lastError = null;
+  let lastLocalOk = true;
   const listeners = new Set();
 
-  function openDb() {
-    if (!("indexedDB" in window)) return Promise.reject(new Error("IndexedDB is niet beschikbaar in deze browser."));
-    if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
+  // iOS Safari laat indexedDB.open soms eindeloos hangen (geen succes, geen fout). Dan bleef de
+  // hele Werkplek op "Opslag controleren..." staan en startte de sync nooit. Daarom: tijdslimiet,
+  // de bekende Safari-wekker (indexedDB.databases() aanroepen) en één nieuwe poging.
+  const OPEN_TIMEOUT = 4000;
+  const IO_TIMEOUT = 8000;
+  function withTimeout(promise, ms, message) {
+    let timer;
+    return Promise.race([
+      promise,
+      new Promise((resolve, reject) => { timer = setTimeout(() => reject(Object.assign(new Error(message), { timeout: true })), ms); })
+    ]).finally(() => clearTimeout(timer));
+  }
+  async function wakeSafari() {
+    if (!indexedDB.databases) return;
+    for (let tries = 0; tries < 10; tries++) {
+      const done = await Promise.race([indexedDB.databases().then(() => true, () => true), new Promise(r => setTimeout(() => r(false), 100))]);
+      if (done) return;
+    }
+  }
+  function openOnce() {
+    return new Promise((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, 2);
       request.onupgradeneeded = () => {
         const db = request.result;
@@ -22,29 +41,50 @@
           db.createObjectStore("versions", { keyPath: "key", autoIncrement: true }).createIndex("doc", "docId");
         }
       };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => { dbPromise = null; reject(new Error("Werkplek-opslag (IndexedDB) openen mislukt.")); };
+      request.onsuccess = () => {
+        const db = request.result;
+        // Een nieuwere versie van de app (ander tabblad) wil upgraden: loslaten in plaats van blokkeren.
+        db.onversionchange = () => { db.close(); dbPromise = null; };
+        db.onclose = () => { dbPromise = null; };
+        resolve(db);
+      };
+      request.onerror = () => reject(new Error("Werkplek-opslag (IndexedDB) openen mislukt."));
+      request.onblocked = () => console.warn("Werkplek: opslag wacht op een ander open tabblad van de Werkplek.");
     });
+  }
+  function openDb() {
+    if (!("indexedDB" in window)) return Promise.reject(new Error("IndexedDB is niet beschikbaar in deze browser."));
+    if (!dbPromise) {
+      dbPromise = (async () => {
+        await wakeSafari();
+        try { return await withTimeout(openOnce(), OPEN_TIMEOUT, "Werkplek-opslag reageert niet."); }
+        catch (error) {
+          await wakeSafari();
+          return await withTimeout(openOnce(), OPEN_TIMEOUT, "Werkplek-opslag reageert niet (iOS). Sluit de app helemaal af en open hem opnieuw.");
+        }
+      })();
+      dbPromise.catch(() => { dbPromise = null; });
+    }
     return dbPromise;
   }
 
   async function idbGet() {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
+    return withTimeout(new Promise((resolve, reject) => {
       const request = db.transaction("state", "readonly").objectStore("state").get("doc");
       request.onsuccess = () => resolve(request.result || null);
       request.onerror = () => reject(new Error("Werkplek-opslag lezen mislukt."));
-    });
+    }), IO_TIMEOUT, "Werkplek-opslag lezen duurt te lang.");
   }
 
   async function idbPut(value) {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
+    return withTimeout(new Promise((resolve, reject) => {
       const tx = db.transaction("state", "readwrite");
       tx.objectStore("state").put(value, "doc");
       tx.oncomplete = () => resolve();
       tx.onerror = tx.onabort = () => reject(tx.error || new Error("Werkplek-opslag schrijven mislukt."));
-    });
+    }), IO_TIMEOUT, "Werkplek-opslag schrijven duurt te lang.");
   }
 
   function lsSavedAt(storage) {
@@ -57,7 +97,13 @@
     try { local = storage.getItem(KEY); } catch (error) { local = null; }
     let stored = null;
     try { stored = await idbGet(); }
-    catch (error) { if (!local) throw error; }
+    catch (error) {
+      // Zonder kopie in localStorage kunnen we niet verder: dan NIET leeg starten (dat zou de
+      // echte gegevens in IndexedDB later overschrijven). Met kopie: die is de nieuwste
+      // (save() schrijft localStorage eerst en haalt hem weg als hij niet past).
+      if (!local) throw error;
+      console.warn("Werkplek: IndexedDB niet bereikbaar, verder met de kopie in localStorage.", error);
+    }
     if (stored && typeof stored.json === "string" && (!local || stored.savedAt >= lsSavedAt(storage))) return stored.json;
     return local;
   }
@@ -71,7 +117,9 @@
         lastError = null;
       } catch (error) {
         lastError = error;
-        listeners.forEach(listener => listener(error));
+        // Staat de kopie in localStorage wel goed, dan is er niets kwijt: alleen loggen.
+        if (lastLocalOk) console.warn("Werkplek: IndexedDB-kopie mislukt, localStorage is bijgewerkt.", error);
+        else listeners.forEach(listener => listener(error));
       }
     }
   }
@@ -88,6 +136,7 @@
       // Te groot voor localStorage: oude kopie weghalen zodat die bij opstarten niet wint.
       try { storage.removeItem(KEY); storage.setItem(SAVED_AT, "0"); } catch (ignore) { /* niets aan te doen */ }
     }
+    lastLocalOk = localOk;
     if (!localOk && !("indexedDB" in window)) throw new Error("Opslag is vol en IndexedDB ontbreekt. Download een back-up.");
     pending = { savedAt, json };
     if (!writing) writing = flush().finally(() => { writing = null; if (pending) save(pending.json, storage); });
@@ -97,7 +146,7 @@
   async function saveNow(json, storage = localStorage) {
     save(json, storage);
     while (writing) await writing;
-    if (lastError) throw lastError;
+    if (lastError && !lastLocalOk) throw lastError;
   }
 
   function onError(listener) { listeners.add(listener); }

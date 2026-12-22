@@ -234,6 +234,13 @@
   window.addEventListener("offline", () => show("offline", "📴 Offline: bewaard op dit apparaat, gaat later mee"));
   setInterval(() => { if (document.visibilityState === "visible") run("interval"); }, PULL_EVERY);
   // Wachten tot de werkmap geladen is (app.js start asynchroon).
-  const start = () => (W() && typeof W().syncDocs === "function") ? run("start") : setTimeout(start, 300);
+  let waited = 0;
+  const start = () => {
+    if (W() && typeof W().syncDocs === "function") return run("start");
+    waited += 300;
+    // Na 20 s nog steeds niet gestart: zeggen wat er aan de hand is in plaats van eeuwig "Cloud starten…".
+    if (waited === 20100) show("error", "⚠️ Werkplek start niet op: veeg de app helemaal weg en open opnieuw");
+    setTimeout(start, 300);
+  };
   setTimeout(start, 300);
 })();
