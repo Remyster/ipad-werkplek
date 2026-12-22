@@ -2682,7 +2682,9 @@
       $("save-status").textContent = "Niet opgeslagen! Download een back-up.";
       report(error);
     });
-    const stored = await window.WorkplaceStore.load(localStorage);
+    const stored = await window.WorkplaceStore.load(localStorage, () => {
+      $("save-status").textContent = "⏳ De opslag van dit apparaat wordt wakker. Even wachten, dit gaat vanzelf.";
+    });
     data = stored === null ? null : M.validate(JSON.parse(stored));
     if (!data) {
       const doc = M.createDocument("page", crypto.randomUUID());
@@ -2780,6 +2782,7 @@
         const before = data.library || [];
         data.library = before.filter(item => item.id !== id);
         if (!persist()) { data.library = before; throw new Error("Opslaan mislukt."); }
+        window.WorkplaceSync?.noteDeleted(`pdf-${id}`);
         document.dispatchEvent(new CustomEvent("library-changed"));
       },
       libraryUsage(id) { return data.documents.filter(doc => doc.pdf && doc.pdf.id === id).map(doc => ({ id: doc.id, title: doc.title, kind: doc.kind })); },
@@ -2967,6 +2970,7 @@
         const previous = data.trash;
         data.trash = (data.trash || []).filter(item => item.doc.id !== id);
         if (!persist()) { data.trash = previous; throw new Error("Opslaan mislukt."); }
+        window.WorkplaceSync?.noteDeleted(id);
       },
       documentSnapshot(id) {
         const doc = data.documents.find(item => item.id === id);

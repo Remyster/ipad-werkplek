@@ -97,12 +97,25 @@
     }
   }
 
+  // Nooit eindeloos wachten: bij slecht bereik bleef één verzoek hangen en deed de sync niks meer.
+  async function metLimiet(request, url, options, ms = 20000) {
+    const controller = new AbortController();
+    let timer;
+    const limiet = new Promise((resolve, reject) => { timer = setTimeout(() => { controller.abort(); reject(new Error("geen antwoord, slecht bereik?")); }, ms); });
+    const werk = (async () => {
+      const response = await request(url, { ...options, signal: controller.signal });
+      return { ok: response.ok, status: response.status, text: await response.text() };
+    })();
+    werk.catch(() => {});
+    try { return await Promise.race([werk, limiet]); } finally { clearTimeout(timer); }
+  }
+
   let cachedConfig = null;
   async function config(request = fetch) {
     if (cachedConfig) return cachedConfig;
-    const source = await request(HUB, { cache: "no-store", credentials: "omit" });
+    const source = await metLimiet(request, HUB, { cache: "no-store", credentials: "omit" });
     if (!source.ok) throw new Error(`WerkHub-configuratie laden mislukt (HTTP ${source.status}).`);
-    cachedConfig = publicConfig(await source.text());
+    cachedConfig = publicConfig(source.text);
     return cachedConfig;
   }
 
@@ -115,7 +128,7 @@
       if (!value || typeof value.refresh_token !== "string" || !value.refresh_token) throw error;
       if (!refreshing) refreshing = (async () => {
         const settings = await config(request);
-        const response = await request(`${settings.url}/auth/v1/token?grant_type=refresh_token`, {
+        const response = await metLimiet(request, `${settings.url}/auth/v1/token?grant_type=refresh_token`, {
           method: "POST", cache: "no-store", credentials: "omit",
           headers: { apikey: settings.key, "Content-Type": "application/json" },
           body: JSON.stringify({ refresh_token: value.refresh_token })
@@ -125,7 +138,7 @@
           try { return session(storage); } catch (nogSteeds) { /* echt verlopen */ }
           throw new Error("Je login is verlopen. Log opnieuw in via WerkHub op Vandaag (of in de AI Hub).");
         }
-        const fresh = await response.json();
+        const fresh = JSON.parse(response.text);
         if (!fresh || typeof fresh.access_token !== "string") throw new Error("WerkHub gaf geen geldige login terug.");
         storage.setItem("werkhub_auth", JSON.stringify(fresh));
         deelMetHub(storage, fresh);
@@ -135,7 +148,7 @@
     }
   }
 
-  window.WorkplaceConnections = { session, freshSession, publicConfig, config, tasks, loadTasks };
+  window.WorkplaceConnections = { metLimiet, session, freshSession, publicConfig, config, tasks, loadTasks };
   // WerkHub laadt altijd: daar log je in, en de rest van de Werkplek leunt op die sessie.
   // De AI Hub laadt pas als je hem op Vandaag kiest (week.js), zodat Vandaag sneller opent.
   const workhubFrame = document.getElementById("workhub-frame");

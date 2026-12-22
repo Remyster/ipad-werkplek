@@ -8,6 +8,7 @@
   const $ = id => document.getElementById(id);
   const STATE_KEY = "remy-ipad-sync-state";
   const RENAMED_KEY = "remy-ipad-sync-renamed";
+  const DELETED_KEY = "remy-ipad-sync-verwijderd";
   const MAX_ROW = 8 * 1024 * 1024;
   const PULL_EVERY = 10000;
   // Verhoog bij een nieuwe app-versie die documenten anders kan lezen: dan haalt elk apparaat
@@ -59,11 +60,11 @@
     const connections = window.WorkplaceConnections;
     const token = await connections.freshSession(localStorage);
     const settings = await connections.config();
-    const response = await fetch(`${settings.url}/rest/v1/${path}`, {
+    const response = await connections.metLimiet(fetch, `${settings.url}/rest/v1/${path}`, {
       cache: "no-store", credentials: "omit", ...options,
       headers: { apikey: settings.key, Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(options.headers || {}) }
-    });
-    const text = await response.text();
+    }, options.method === "POST" ? 60000 : 25000);
+    const text = response.text;
     let body = null;
     if (text) { try { body = JSON.parse(text); } catch (error) { body = null; } }
     if (!response.ok) {
@@ -91,7 +92,30 @@
     return rows;
   }
 
+  // ---- wat is echt weggegooid? ----
+  // Tot v93 gold: "staat niet meer op dit apparaat" = verwijderd, ook in de cloud. Raakte de opslag
+  // leeg of was een oud tabblad blijven openstaan, dan ging alles in de cloud op verwijderd.
+  // Nu telt alleen wat Remy zelf weggooide: het staat in de prullenbak of in dit lijstje.
+  const readDeleted = () => { try { return new Set(JSON.parse(localStorage.getItem(DELETED_KEY) || "[]")); } catch (error) { return new Set(); } };
+  const saveDeleted = set => { try { localStorage.setItem(DELETED_KEY, JSON.stringify([...set])); } catch (error) { /* volgende keer opnieuw */ } };
+  function noteDeleted(id) { const set = readDeleted(); set.add(String(id)); saveDeleted(set); markDirty(); }
+  function thrownAway() { const set = readDeleted(); for (const item of W().trashList()) set.add(item.id); return set; }
+  function recoverLost() {
+    const present = new Set(W().syncDocs().map(doc => doc.id)), gone = thrownAway();
+    let renamed = [];
+    try { renamed = JSON.parse(localStorage.getItem(RENAMED_KEY) || "[]"); } catch (error) { renamed = []; }
+    const lost = Object.keys(state.docs).filter(id => !present.has(id) && !gone.has(id) && !renamed.includes(id));
+    if (!lost.length) return 0;
+    for (const id of lost) delete state.docs[id];
+    // De mappenlijst hoort erbij: opnieuw samenvoegen in plaats van een lege lijst omhoog sturen.
+    delete state.docs.__folders__;
+    state.lastPull = "1970-01-01T00:00:00Z";
+    saveState();
+    return lost.length;
+  }
+
   let tooBig = new Set();
+  let pdfBusy = false;
   async function push() {
     const docs = W().syncDocs();
     const present = new Set(docs.map(doc => doc.id));
@@ -106,10 +130,13 @@
       await pushDoc(doc, value);
       pushed++;
     }
-    // Weggegooid op dit apparaat: in de cloud als verwijderd markeren (komt op andere apparaten in de prullenbak).
+    // Zelf weggegooid op dit apparaat: in de cloud als verwijderd markeren (komt op andere apparaten in de prullenbak).
+    const gone = thrownAway();
     for (const id of Object.keys(state.docs)) {
-      if (!present.has(id)) { await markDeleted(id); pushed++; }
+      if (!present.has(id) && gone.has(id)) { await markDeleted(id); pushed++; }
     }
+    const open = readDeleted();
+    if (open.size) saveDeleted(new Set([...open].filter(id => state.docs[id] && !present.has(id))));
     let renamed = [];
     try { renamed = JSON.parse(localStorage.getItem(RENAMED_KEY) || "[]"); } catch (error) { renamed = []; }
     for (const id of renamed) {
@@ -119,7 +146,11 @@
     if (renamed.length) localStorage.removeItem(RENAMED_KEY);
     // PDF-originelen die nog niet in de cloud staan alsnog uploaden.
     const pdfIds = [...new Set(docs.filter(doc => doc.pdf && doc.pdf.id).map(doc => doc.pdf.id))];
-    if (pdfIds.length) await window.WorkplacePdf.uploadPending(pdfIds).catch(error => console.warn("Werkplek: PDF-upload:", error.message));
+    // Niet op wachten: een grote PDF op slecht bereik mag de rest van de sync niet ophouden.
+    if (pdfIds.length && !pdfBusy) {
+      pdfBusy = true;
+      window.WorkplacePdf.uploadPending(pdfIds).catch(error => console.warn("Werkplek: PDF-upload:", error.message)).finally(() => { pdfBusy = false; });
+    }
     saveState();
     return pushed;
   }
@@ -146,6 +177,12 @@
         if (localChanged && !row.deleted && sameContent(mine.json, row.data)) {
           // Zelfde inhoud (bijv. eerste sync): alleen onthouden, niets toepassen.
           state.docs[row.id] = { hash: hash(mine.json), at: row.updated_at };
+          continue;
+        }
+        if (localChanged && row.id === "__folders__" && !row.deleted) {
+          // Mappenlijst: samenvoegen, daarna gaat het geheel omhoog (hash leeg = nog te versturen).
+          W().applyRemote([row]);
+          state.docs[row.id] = { hash: "", at: row.updated_at };
           continue;
         }
         if (localChanged && !mine.empty && !row.deleted) {
@@ -193,7 +230,9 @@
       catch (error) { show("login", "🔑 Log in bij WerkHub (op Vandaag) voor sync"); return; }
       if (!navigator.onLine) { show("offline", "📴 Offline: bewaard op dit apparaat, gaat later mee"); return; }
       show("busy", "☁️ Synchroniseren…");
+      const lost = recoverLost();
       const pulled = await pull();
+      if (lost) W().notify?.(`${lost} document${lost === 1 ? "" : "en"} ontbrak${lost === 1 ? "" : "en"} op dit apparaat en ${lost === 1 ? "is" : "zijn"} teruggehaald uit de cloud.`);
       await push();
       failures = 0;
       lastOk = Date.now();
@@ -217,7 +256,7 @@
     if (lastOk) show("busy", "☁️ Wijziging bewaren…");
   }
 
-  window.WorkplaceSync = { run, markDirty, pull, push, hash, state: () => state, reset() {
+  window.WorkplaceSync = { run, markDirty, noteDeleted, pull, push, hash, state: () => state, reset() {
     // Alles opnieuw vergelijken met de cloud (niets wordt weggegooid; lokale wijzigingen gaan omhoog).
     for (const id of Object.keys(state.docs)) state.docs[id] = { ...state.docs[id], at: "" };
     state.lastPull = "1970-01-01T00:00:00Z";
@@ -238,8 +277,8 @@
   const start = () => {
     if (W() && typeof W().syncDocs === "function") return run("start");
     waited += 300;
-    // Na 20 s nog steeds niet gestart: zeggen wat er aan de hand is in plaats van eeuwig "Cloud starten…".
-    if (waited === 20100) show("error", "⚠️ Werkplek start niet op: veeg de app helemaal weg en open opnieuw");
+    // Na 20 s nog niet gestart (trage opslag op iPhone): zeggen dat hij nog bezig is.
+    if (waited === 20100) show("error", "⏳ Werkplek start nog op, de sync volgt vanzelf");
     setTimeout(start, 300);
   };
   setTimeout(start, 300);

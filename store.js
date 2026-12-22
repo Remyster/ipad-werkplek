@@ -31,8 +31,10 @@
       if (done) return;
     }
   }
-  function openOnce() {
-    return new Promise((resolve, reject) => {
+  // Elke poging blijft meetellen, ook als hij te laat is: de eerste die lukt wint, de rest sluit.
+  let attempts = [];
+  function startOpen() {
+    const attempt = new Promise((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, 2);
       request.onupgradeneeded = () => {
         const db = request.result;
@@ -43,27 +45,32 @@
       };
       request.onsuccess = () => {
         const db = request.result;
+        if (!attempts.includes(attempt)) { db.close(); return; }   // een andere poging was eerder
+        attempts = [];
         // Een nieuwere versie van de app (ander tabblad) wil upgraden: loslaten in plaats van blokkeren.
         db.onversionchange = () => { db.close(); dbPromise = null; };
         db.onclose = () => { dbPromise = null; };
         resolve(db);
       };
-      request.onerror = () => reject(new Error("Werkplek-opslag (IndexedDB) openen mislukt."));
+      request.onerror = () => { attempts = attempts.filter(item => item !== attempt); reject(new Error("Werkplek-opslag (IndexedDB) openen mislukt.")); };
       request.onblocked = () => console.warn("Werkplek: opslag wacht op een ander open tabblad van de Werkplek.");
     });
+    attempt.catch(() => {});
+    attempts.push(attempt);
+  }
+  async function openAny() {
+    if (attempts.length < 10) startOpen();
+    return withTimeout(Promise.race(attempts), OPEN_TIMEOUT, "Werkplek-opslag reageert niet.");
   }
   function openDb() {
     if (!("indexedDB" in window)) return Promise.reject(new Error("IndexedDB is niet beschikbaar in deze browser."));
     if (!dbPromise) {
-      dbPromise = (async () => {
+      const mine = dbPromise = (async () => {
         await wakeSafari();
-        try { return await withTimeout(openOnce(), OPEN_TIMEOUT, "Werkplek-opslag reageert niet."); }
-        catch (error) {
-          await wakeSafari();
-          return await withTimeout(openOnce(), OPEN_TIMEOUT, "Werkplek-opslag reageert niet (iOS). Sluit de app helemaal af en open hem opnieuw.");
-        }
+        try { return await openAny(); }
+        catch (error) { await wakeSafari(); return openAny(); }
       })();
-      dbPromise.catch(() => { dbPromise = null; });
+      mine.catch(() => { if (dbPromise === mine) dbPromise = null; });
     }
     return dbPromise;
   }
@@ -92,17 +99,24 @@
   }
 
   // Geeft de JSON-tekst van de nieuwste kopie terug (of null).
-  async function load(storage = localStorage) {
+  // onWait wordt aangeroepen zolang de opslag (iOS) nog niet wakker is.
+  async function load(storage = localStorage, onWait = () => {}) {
     let local = null;
     try { local = storage.getItem(KEY); } catch (error) { local = null; }
     let stored = null;
-    try { stored = await idbGet(); }
-    catch (error) {
-      // Zonder kopie in localStorage kunnen we niet verder: dan NIET leeg starten (dat zou de
-      // echte gegevens in IndexedDB later overschrijven). Met kopie: die is de nieuwste
-      // (save() schrijft localStorage eerst en haalt hem weg als hij niet past).
-      if (!local) throw error;
-      console.warn("Werkplek: IndexedDB niet bereikbaar, verder met de kopie in localStorage.", error);
+    for (;;) {
+      try { stored = await idbGet(); break; }
+      catch (error) {
+        // Met kopie in localStorage: die is de nieuwste (save() schrijft localStorage eerst en
+        // haalt hem weg als hij niet past), dus daarmee verder.
+        if (local) { console.warn("Werkplek: IndexedDB niet bereikbaar, verder met de kopie in localStorage.", error); break; }
+        // Zonder kopie NIET leeg starten (dat zou de echte gegevens later overschrijven). Een trage
+        // opslag wordt op de iPhone soms pas na een minuut of twee wakker: blijven proberen.
+        // v92/v93 gaf het hier op en zette de app op slot tot je hem opnieuw opende.
+        if (!error.timeout) throw error;
+        onWait();
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
     }
     if (stored && typeof stored.json === "string" && (!local || stored.savedAt >= lsSavedAt(storage))) return stored.json;
     return local;

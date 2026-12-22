@@ -102,7 +102,10 @@
     const connections = window.WorkplaceConnections;
     const token = await connections.freshSession(localStorage);
     const settings = await connections.config();
-    return fetch(`${settings.url}/storage/v1/object/${BUCKET}/${path}`, { cache: "no-store", credentials: "omit", ...options,
+    // Ruim (3 minuten, het kan een grote PDF zijn), maar niet eindeloos.
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 180000);
+    return fetch(`${settings.url}/storage/v1/object/${BUCKET}/${path}`, { cache: "no-store", credentials: "omit", signal: controller.signal, ...options,
       headers: { apikey: settings.key, Authorization: `Bearer ${token}`, ...(options.headers || {}) } });
   }
   const safeId = id => { if (!/^[a-zA-Z0-9-]{8,80}$/.test(String(id))) throw new Error("Ongeldig PDF-id."); return String(id); };
