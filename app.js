@@ -2728,7 +2728,7 @@
       if (wanneer) knop.querySelector("b").after(Object.assign(document.createElement("small"), { className: "dumpnote-datum", textContent: wanneer }));
       if (doc.velTaken?.length) knop.append(Object.assign(document.createElement("small"), { textContent: `✓ ${doc.velTaken.length} ${doc.velTaken.length === 1 ? "taak" : "taken"} in WerkHub` }));
       // Een notitie van het notitieblad open je om te lezen: geen toetsenbord, en bovenaan beginnen.
-      knop.addEventListener("click", () => { dumpOpen = doc.id; renderDumpNotities(); if (!doc.blad && !vraag) $("dumpnote-tekst")?.focus(); });
+      knop.addEventListener("click", () => { Z?.stop(); dumpOpen = doc.id; renderDumpNotities(); if (!doc.blad && !vraag) $("dumpnote-tekst")?.focus(); });
       li.append(knop);
       return uit;
     }));

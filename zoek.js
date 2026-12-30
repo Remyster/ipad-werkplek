@@ -51,10 +51,21 @@
     for (let j = 1; j < rij.length; j++) if (rij[j] <= rij[beste]) beste = j;
     return rij[beste] <= max ? beste : null;   // tot waar het past
   }
+  // Een getal telt alleen als het helemaal klopt: 7,2 past niet op 17,2 of 7,25, en 3 niet op 13.
+  // In een datum als 30.12.2026 mag een los deel wel.
+  const cijfer = teken => teken >= "0" && teken <= "9";
+  function heelGetal(tekst, van, tot) {
+    let a = van, b = tot;
+    while (a > 0 && (cijfer(tekst[a - 1]) || tekst[a - 1] === ".")) a--;
+    while (b < tekst.length && (cijfer(tekst[b]) || tekst[b] === ".")) b++;
+    const datum = tekst.slice(a, b).split(".").filter(Boolean).length > 2;
+    if (cijfer(tekst[van]) && (cijfer(tekst[van - 1]) || (!datum && tekst[van - 1] === "." && cijfer(tekst[van - 2])))) return false;
+    return !(cijfer(tekst[tot - 1]) && (cijfer(tekst[tot]) || (!datum && tekst[tot] === "." && cijfer(tekst[tot + 1]))));
+  }
   // Waar staat dit woord? [van, tot] in de gevouwen tekst, precies of bijna.
   function vind(gevouwen, woord) {
     const plekken = [];
-    for (let i = gevouwen.indexOf(woord); i >= 0 && plekken.length < 50; i = gevouwen.indexOf(woord, i + woord.length)) plekken.push([i, i + woord.length]);
+    for (let i = gevouwen.indexOf(woord); i >= 0 && plekken.length < 50; i = gevouwen.indexOf(woord, i + woord.length)) if (heelGetal(gevouwen, i, i + woord.length)) plekken.push([i, i + woord.length]);
     if (plekken.length) return { plekken, bijna: false };
     if (woord.length < 5 || !/^\p{L}+$/u.test(woord)) return null;
     const max = woord.length >= 8 ? 2 : 1;
@@ -157,6 +168,7 @@
     return { rijen, vraag: woorden(vraag).length ? vraag : "", gefilterd: !!grens };
   }
   function wis() {
+    stop();
     if ($("notitie-zoek")) $("notitie-zoek").value = "";
     zetPeriode("alles", false);
   }
@@ -165,11 +177,13 @@
     document.querySelectorAll("#notitie-periode button").forEach(knop => knop.setAttribute("aria-pressed", String(knop.dataset.periode === periode)));
     if (teken) window.WorkplaceWriting?.zoekNotities?.();
   }
+  // Een zoekopdracht die nog klaarstaat zou een net geopende notitie weer dichtklappen.
   let wacht = null;
+  const stop = () => clearTimeout(wacht);
   $("notitie-zoek")?.addEventListener("input", () => { clearTimeout(wacht); wacht = setTimeout(() => window.WorkplaceWriting?.zoekNotities?.(), 120); });
   $("notitie-zoek")?.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); event.target.blur(); } });
   document.querySelectorAll("#notitie-periode button").forEach(knop => knop.addEventListener("click", () => zetPeriode(knop.dataset.periode)));
   document.addEventListener("werkplek-tab", event => { if (event.detail === "dumpnotes") haalDatums(); });
 
-  window.WorkplaceZoek = { kies, kleur, zoek, wis, datumTekst, haalDatums };
+  window.WorkplaceZoek = { kies, kleur, zoek, wis, stop, datumTekst, haalDatums };
 })();
