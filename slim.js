@@ -439,6 +439,7 @@
   const NOTES_KEY = "remy-ipad-ai-notes-consent";
   let transcribing = false;
   function needsTranscript(doc) {
+    if (doc.blad === "open" || doc.blad === "wacht") return false;   // notitieblad.js leest die zelf
     if (doc.strokes < 12) return false;
     return !doc.transcript ? true : doc.strokes - doc.transcriptStrokes >= 15;
   }
@@ -457,10 +458,13 @@
     if (!doc) return;
     transcribing = true;
     try {
-      const canvas = W().documentCanvas(doc.id);
-      if (!canvas) return;
-      const image = window.AiChat.cropInk(canvas, { x: 0, y: 0, width: canvas.width, height: canvas.height });
-      const text = await (window.AiChat.readHandwriting || window.AiChat.recognizeHandwriting)(image);
+      const parts = [];
+      for (const canvas of W().readStrips(doc.id)) {
+        const image = window.AiChat.cropInk(canvas, { x: 0, y: 0, width: canvas.width, height: canvas.height });
+        parts.push(await window.AiChat.readHandwriting(image));
+      }
+      if (!parts.length) return;
+      const text = parts.join("\n");
       const fresh = W().listDocuments().find(item => item.id === doc.id);
       if (!fresh) return;
       const title = fresh.defaultTitle ? makeTitle(text) : "";

@@ -435,6 +435,35 @@
     return canvas;
   }
 
+  // v95: een heel blad in stroken, zodat de letters op leesgrootte bij de AI aankomen. Tot v94 werd een
+  // lang blad in één plaatje van 1600 punten geperst; letters van 25 werden dan 12 punten hoog.
+  // Er wordt geknipt waar de minste inkt staat en een penstreek gaat altijd heel mee.
+  function readingStrips(all) {
+    const strokes = all.filter(stroke => stroke.brush !== "highlighter" && !stroke.box);
+    if (!strokes.length) return [];
+    const items = strokes.map(stroke => ({ stroke, b: strokeBounds(stroke) }));
+    const breed = Math.max(...items.map(i => i.b.right)) - Math.min(...items.map(i => i.b.left)) + 48;
+    const scale = Math.min(readingScale(strokes), 1600 / breed);
+    const hoogte = Math.max(200, 1000 / scale);
+    const eind = Math.max(...items.map(i => i.b.bottom));
+    let top = Math.min(...items.map(i => i.b.top));
+    const delen = [];
+    while (top <= eind) {
+      let snede = eind + 1;
+      if (eind - top > hoogte) {
+        let minst = Infinity;
+        for (let y = top + hoogte * .55; y <= top + hoogte; y += 2) {
+          const inkt = items.filter(i => i.b.top < y && i.b.bottom > y).length;
+          if (inkt <= minst) { minst = inkt; snede = y; }
+        }
+      }
+      const deel = items.filter(i => { const midden = (i.b.top + i.b.bottom) / 2; return midden >= top && midden < snede; });
+      if (deel.length) delen.push(deel.map(i => i.stroke));
+      top = snede;
+    }
+    return delen.map(deel => inkCanvas(deel, { reading: true }));
+  }
+
   // Zwevend menu boven de lasso-selectie: kopieer, knip, taak, subtaak.
   function placeSelectionMenu(bounds) {
     const menu = $("selection-menu");
@@ -2378,11 +2407,13 @@
     finish();
     pinch = null;
     touches.clear();
-    document.body.classList.remove("writing-focus");
+    document.body.classList.remove("writing-focus", "vel-modus");
+    $("vel-tab")?.setAttribute("aria-pressed", "false");
     setFocusLabel(false);
     for (const section of ["today", "writing", "werk", "kluis", "dumpnotes", "meetdata"]) { const element = $(section); if (element) element.hidden = section !== name; }
     document.querySelectorAll("[data-tab]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.tab === name)));
     if (name === "writing" && !blocked) render();
+    if (name === "dumpnotes") $("toast").hidden = true;   // de melding lag op de telefoon over de lijst heen
     if (name === "dumpnotes" && !blocked) renderDumpNotities();
     document.dispatchEvent(new CustomEvent("werkplek-tab", { detail: name }));
   }
@@ -2501,7 +2532,16 @@
         vak.append(button, weg);
         return vak;
       });
-    container.replaceChildren(...vast, ...eigen);
+    // v95: eigen mappen (vaak van collega's) ingeklapt, zodat je niet door een muur van knoppen zoekt.
+    const wasOpen = container.querySelector(".eigen-mappen")?.open;
+    const vak = document.createElement("details");
+    vak.className = "eigen-mappen";
+    vak.open = wasOpen ?? eigen.some(item => item.querySelector(".active"));
+    const raster = document.createElement("div");
+    raster.className = "folder-grid";
+    raster.append(...eigen);
+    vak.append(Object.assign(document.createElement("summary"), { textContent: `Eigen mappen (${eigen.length})` }), raster);
+    container.replaceChildren(...vast, ...(eigen.length ? [vak] : []));
   }
 
   // ---- Eigen map verwijderen (v89) ----
@@ -2619,6 +2659,7 @@
         const klaar = Object.assign(document.createElement("button"), { type: "button", textContent: "✓ Klaar", className: "dumpnote-klaar" });
         klaar.addEventListener("click", () => { bewaar(); persist(); dumpOpen = null; renderDumpNotities(); });
         li.append(titel, tekst);
+        if (doc.blad) li.append(velTakenLijst(doc));
         if (blokken) li.append(Object.assign(document.createElement("p"), { className: "dumpnote-extra", textContent: blokken }));
         const knoppen = Object.assign(document.createElement("div"), { className: "dumpnote-knoppen" });
         knoppen.append(klaar);
@@ -2634,15 +2675,67 @@
         return li;
       }
       const knop = Object.assign(document.createElement("button"), { type: "button", className: "dumpnote" });
-      const tekst = [doc.text || "", blokken].join("\n").trim();
+      const tekst = [doc.text || "", blokken].join("\n").trim().replace(/^SAMENVATTING\n/, "").split("\n\nUITGESCHREVEN\n")[0];
+      const wachtOpAi = doc.blad === "wacht";
       knop.append(
         Object.assign(document.createElement("b"), { textContent: doc.title || "Notitie" }),
-        Object.assign(document.createElement("span"), { className: "dumpnote-tekst", textContent: tekst || (handschrift ? "✍️ alleen handschrift" : "Leeg, tik om te typen") })
+        Object.assign(document.createElement("span"), { className: "dumpnote-tekst", textContent: tekst || (wachtOpAi ? "✨ Wordt nog gelezen, je handschrift staat er al" : handschrift ? "✍️ alleen handschrift" : "Leeg, tik om te typen") })
       );
-      knop.addEventListener("click", () => { dumpOpen = doc.id; renderDumpNotities(); $("dumpnote-tekst")?.focus(); });
+      if (doc.velTaken?.length) knop.append(Object.assign(document.createElement("small"), { textContent: `✓ ${doc.velTaken.length} ${doc.velTaken.length === 1 ? "taak" : "taken"} in WerkHub` }));
+      // Een notitie van het notitieblad open je om te lezen: geen toetsenbord, en bovenaan beginnen.
+      knop.addEventListener("click", () => { dumpOpen = doc.id; renderDumpNotities(); if (!doc.blad) $("dumpnote-tekst")?.focus(); });
       li.append(knop);
       return li;
     }));
+  }
+
+  // ---- ✍️ Notitieblad (v95, zie notitieblad.js) ----
+  // doc.blad: "open" = het blad waar je nu op schrijft, "wacht" = moet nog gelezen worden,
+  // "taken" = gelezen, taken nog versturen, "klaar". Zonder blad: een gewoon schrift, zoals altijd.
+  function openVelDoc() {
+    const open = data.documents.filter(doc => doc.blad === "open");
+    return open.filter(doc => doc.strokes.length || doc.text.trim()).pop() || open.pop() || null;
+  }
+  function nieuwVel() {
+    const doc = M.createDocument("page", crypto.randomUUID());
+    doc.title = "Notitieblad";
+    doc.blad = "open";
+    data.documents.push(doc);
+    return doc;
+  }
+  function openVel() {
+    finish();
+    const doc = openVelDoc() || nieuwVel();
+    data.activeId = doc.id;
+    if (!persist()) throw new Error("Het notitieblad kon niet worden geopend.");
+    tab("writing");
+    document.body.classList.add("vel-modus");
+    document.querySelector('[data-tab="writing"]').setAttribute("aria-pressed", "false");
+    $("vel-tab").setAttribute("aria-pressed", "true");
+    selectDocument();
+  }
+  function velTakenLijst(doc) {
+    const vak = document.createElement("div");
+    vak.className = "vel-taken";
+    if (doc.blad === "wacht" || doc.blad === "taken") {
+      const knop = Object.assign(document.createElement("button"), { type: "button", textContent: "✨ Opnieuw lezen" });
+      knop.addEventListener("click", () => window.WorkplaceVel.opnieuw(doc.id));
+      vak.append(knop);
+      return vak;
+    }
+    for (const taak of doc.velTaken || []) {
+      const rij = document.createElement("p");
+      const weg = Object.assign(document.createElement("button"), { type: "button", textContent: "✕", ariaLabel: `Taak ${taak.titel} weghalen uit WerkHub` });
+      weg.addEventListener("click", async () => {
+        weg.disabled = true;
+        try { await window.WorkplaceVel.haalTaakWeg(doc.id, taak.id); rij.remove(); }
+        catch (error) { weg.disabled = false; notify(`Weghalen lukte niet: ${error.message}`); }
+      });
+      const dag = taak.datum ? new Date(`${taak.datum}T12:00:00`).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" }) : "";
+      rij.append(Object.assign(document.createElement("span"), { textContent: `✓ ${taak.titel}${dag ? ` · ${dag}` : ""}${taak.tijd ? ` ${taak.tijd}` : ""}` }), weg);
+      vak.append(rij);
+    }
+    return vak;
   }
 
   function openFixedFolder(definition) {
@@ -2911,7 +3004,7 @@
         return data.documents.filter(doc => !doc.formType).map(doc => ({
           id: doc.id, title: doc.title || "", kind: doc.kind, folder: folderTitle(doc.folderId),
           text: [doc.text || "", ...(doc.textBlocks || []).map(block => block.text)].join("\n"),
-          transcript: doc.transcript || "", strokes: doc.strokes.length, transcriptStrokes: doc.transcriptStrokes || 0,
+          transcript: doc.transcript || "", strokes: doc.strokes.length, transcriptStrokes: doc.transcriptStrokes || 0, blad: doc.blad || "",
           defaultTitle: !doc.title || /^Nieuw (schriftblad|whiteboard)$/.test(doc.title) || / - notities$/.test(doc.title)
         }));
       },
@@ -2949,6 +3042,50 @@
         const doc = data.documents.find(item => item.id === id);
         if (!doc || doc.formType) return null;
         return doc.strokes.length ? inkCanvas(doc.strokes, { reading: true }) : null;
+      },
+      readStrips(id) {
+        const doc = data.documents.find(item => item.id === id);
+        return doc && !doc.formType ? readingStrips(doc.strokes) : [];
+      },
+      // ---- Notitieblad (notitieblad.js) ----
+      openVel,
+      openNotitie(id) { dumpOpen = data.documents.some(doc => doc.id === id) ? id : null; tab("dumpnotes"); $("dumpnote-tekst")?.scrollIntoView({ block: "center" }); },
+      renderNotities() { if (!$("dumpnotes").hidden && !dumpOpen) renderDumpNotities(); },
+      velOpen() {
+        const doc = data && openVelDoc();
+        return doc ? { id: doc.id, streken: doc.strokes.length, getypt: doc.text.trim() || (doc.textBlocks || []).length > 0 } : null;
+      },
+      velInfo(id) {
+        const doc = data.documents.find(item => item.id === id);
+        if (!doc || !doc.blad) return null;
+        return { stand: doc.blad, titel: doc.title, tekst: doc.text.trim(), getypt: [doc.text, ...(doc.textBlocks || []).map(blok => blok.text)].join("\n").trim(),
+          taken: doc.velTaken || [], vakjes: doc.strokes.filter(stroke => stroke.box?.title).map(stroke => stroke.box.title) };
+      },
+      velUpdate(id, velden) {
+        const doc = data.documents.find(item => item.id === id);
+        if (!doc) return false;
+        const vorige = { ...doc };
+        Object.assign(doc, velden);
+        if (velden.transcript !== undefined) doc.transcriptStrokes = doc.strokes.length;
+        if (persist()) { if (id === data.activeId) { $("title").value = doc.title; $("text").value = doc.text; } return true; }
+        Object.assign(doc, vorige);
+        return false;
+      },
+      // Het blad naar 📝 Notities schuiven en een nieuw leeg blad klaarleggen.
+      velKlaar(stand) {
+        finish();
+        const doc = openVelDoc(), folder = dumpMap();
+        if (!doc || !folder) throw new Error("De notitiemap ontbreekt.");
+        const vorige = { documents: data.documents, activeId: data.activeId };
+        const wasActief = data.activeId === doc.id;
+        const klaar = { ...doc, blad: stand, folderId: folder.id,
+          title: doc.title === "Notitieblad" ? `Notitie ${new Date().toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}` : doc.title };
+        data.documents = [...data.documents.filter(item => item !== doc), klaar];   // achteraan = bovenaan bij Notities
+        const nieuw = data.documents.find(item => item.blad === "open") || nieuwVel();
+        if (wasActief) data.activeId = nieuw.id;
+        if (!persist()) { data.documents = vorige.documents; data.activeId = vorige.activeId; throw new Error("Bewaren lukte niet, je blad staat er nog."); }
+        if (wasActief) selectDocument(); else list();
+        return klaar.id;
       },
       setTranscript(id, transcript, title) {
         const doc = data.documents.find(item => item.id === id);
@@ -3104,7 +3241,7 @@
         const selected = hasSelection();
         const strokes = selected ? selection.indexes.map(index => doc.strokes[index]).filter(Boolean) : doc.strokes;
         const blocks = selected ? selection.blocks.map(index => (doc.textBlocks || [])[index]).filter(Boolean) : (doc.textBlocks || []);
-        return { selected, canvas: strokes.length ? inkCanvas(strokes) : null, text: blocks.map(block => block.text).join("\n").trim() };
+        return { selected, canvas: strokes.some(stroke => stroke.brush !== "highlighter" && !stroke.box) ? inkCanvas(strokes, { reading: true }) : null, text: blocks.map(block => block.text).join("\n").trim() };
       },
       insertAnswer(documentId, text) {
         finish();

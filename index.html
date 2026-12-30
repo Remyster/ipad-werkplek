@@ -27,6 +27,7 @@
   <script src="./slim.js" defer></script>
   <script src="./nu.js" defer></script>
   <script src="./ontleed.js" defer></script>
+  <script src="./notitieblad.js" defer></script>
   <script src="./dag.js" defer></script>
   <script src="./plan.js" defer></script>
   <script src="./info.js" defer></script>
@@ -67,10 +68,11 @@ html.app-in-frame .app-wissel{display:none}
   </header>
   <nav aria-label="Hoofdnavigatie">
     <button data-tab="today" aria-pressed="true">Vandaag</button>
+    <button id="vel-tab" type="button" aria-pressed="false">✍️ Notitieblad</button>
+    <button data-tab="dumpnotes" aria-pressed="false">📝 Notities</button>
     <button data-tab="writing" aria-pressed="false">Werkmap</button>
     <button data-tab="werk" aria-pressed="false">📘 Werkdocumenten</button>
     <button data-tab="kluis" aria-pressed="false">🔐 Kluis</button>
-    <button data-tab="dumpnotes" aria-pressed="false">📥 Dump notities</button>
     <button data-tab="meetdata" aria-pressed="false">📈 Meetdata</button>
   </nav>
   <div id="error" role="alert" hidden></div>
@@ -157,6 +159,12 @@ html.app-in-frame .app-wissel{display:none}
       <aside>Alles wat je schrijft, typt of inspreekt wordt automatisch bewaard en staat op al je apparaten (log op elk apparaat één keer in bij WerkHub). Af en toe een kopie in Google Drive: Werkmap &gt; Extra.</aside>
     </section>
     <section id="writing" hidden>
+      <div id="vel-balk" class="vel-balk">
+        <p>Schrijf bovenaan waar het over gaat, bijvoorbeeld <b>Notities LWS</b>. Klaar? Dan maakt AI er tekst, een samenvatting en taken van.</p>
+        <button id="vel-klaar" type="button" class="nu-primary">✓ Klaar</button>
+        <label id="vel-toestemming" class="finger-option" hidden><input id="vel-mag" type="checkbox"> AI (Gemini, buiten PWN) mag mijn handschrift lezen</label>
+        <p id="vel-status" role="status"></p>
+      </div>
       <div class="section-heading">
         <h2>Schrijven, meetlijsten &amp; werkmappen</h2>
         <div class="autosave-state"><strong>Automatisch opslaan aan</strong><button id="save-now" type="button">Nu opslaan</button></div>
@@ -354,8 +362,8 @@ html.app-in-frame .app-wissel{display:none}
       <aside>Werkbeschrijvingen, WIK's, sondegidsen en testkits op één plek. Tik om te lezen; ✏️ opent een PDF als schrift om erop te schrijven. PowerPoint, Word en Excel openen in de app van je iPad of telefoon (PowerPoint, Keynote of voorvertoning). Alles staat vanzelf op je andere apparaten en werkt ook offline zodra hij een keer geopend is.</aside>
     </section>
     <section id="dumpnotes" hidden>
-      <div class="section-heading"><h2>📥 Dump notities <span id="dumpnotes-aantal"></span></h2><button type="button" id="dumpnotes-nieuw">＋ Nieuwe notitie</button></div>
-      <p class="dumpnotes-uitleg">Je notities, ook die uit de WerkHub-Dump en NotitieHub. Nieuwste bovenaan. Tik erop om te lezen en te typen; het wordt vanzelf bewaard.</p>
+      <div class="section-heading"><h2>📝 Notities <span id="dumpnotes-aantal"></span></h2><button type="button" id="dumpnotes-nieuw">＋ Nieuwe notitie</button></div>
+      <p class="dumpnotes-uitleg">Alles van je notitieblad, met samenvatting, en ook de notities uit WerkHub en NotitieHub. Nieuwste bovenaan. Tik erop om te lezen en te typen; het wordt vanzelf bewaard.</p>
       <ul id="dumpnotes-lijst" class="dumpnotes-lijst"></ul>
     </section>
     <section id="meetdata" hidden>
