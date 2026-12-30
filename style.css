@@ -755,6 +755,16 @@ body.hub-vol-open { overflow: hidden; }
   .vraag-rij .vraag-modus { grid-column: 1 / -1; order: 5; }
 }
 
+/* 🔎 Zoeken in Notities (v96) */
+.notitie-zoeken { display: grid; gap: 8px; margin: 0 0 12px; }
+#notitie-zoek { width: 100%; min-height: 48px; padding: 10px 14px; font-size: 1.05rem; border-radius: 12px; }
+#notitie-periode { display: flex; gap: 8px; }
+#notitie-periode button { flex: 1; min-width: 0; min-height: 44px; padding: 6px 4px; }
+#notitie-periode button[aria-pressed="true"] { background: #2e6b4f; border-color: #2e6b4f; color: #fff; }
+#notitie-gevonden { margin: 0; color: #4a5d58; }
+#notitie-gevonden:empty { display: none; }
+.dumpnote mark { background: #ffe08a; color: inherit; border-radius: 3px; padding: 0 1px; }
+.dumpnotes-kop { list-style: none; color: #4a5d58; font-weight: 700; padding: 6px 2px 0; }
 /* 📥 Dump notities (v87) */
 .dumpnotes-uitleg { color: #4a5d58; margin: 0 0 12px; }
 .dumpnotes-lijst { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }

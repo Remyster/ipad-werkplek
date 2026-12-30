@@ -2624,6 +2624,8 @@
       if (!folder) throw new Error("De notitiemap ontbreekt.");
       const doc = M.createDocument("page", crypto.randomUUID());
       doc.folderId = folder.id;
+      doc.gemaakt = Date.now();
+      window.WorkplaceZoek?.wis();   // anders valt je nieuwe notitie buiten de zoekopdracht
       doc.title = `Notitie ${new Date().toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}`;
       data.documents.push(doc);
       if (!persist()) throw new Error("Notitie kon niet worden opgeslagen.");
@@ -2643,11 +2645,23 @@
     docs.reverse();
     $("dumpnotes-aantal").textContent = docs.length ? `${docs.length}` : "";
     if (!docs.length) {
+      $("notitie-gevonden").textContent = "";
       lijst.replaceChildren(Object.assign(document.createElement("li"), { className: "dumpnotes-leeg", textContent: "Nog geen notities. Tik op ＋ Nieuwe notitie, of zet er een in de WerkHub-Dump of NotitieHub." }));
       return;
     }
-    lijst.replaceChildren(...docs.map(doc => {
-      const li = document.createElement("li");
+    const Z = window.WorkplaceZoek;
+    const { rijen, vraag, gefilterd } = Z ? Z.kies(docs, dumpOpen) : { rijen: docs.map(doc => ({ doc })), vraag: "", gefilterd: false };
+    $("notitie-gevonden").textContent = vraag || gefilterd ? (rijen.length ? `${rijen.length} van ${docs.length} notities` : "") : "";
+    if (!rijen.length) {
+      lijst.replaceChildren(Object.assign(document.createElement("li"), { className: "dumpnotes-leeg", textContent: vraag
+        ? `Niets gevonden${gefilterd ? " in deze periode. Tik op Alles om verder terug te zoeken." : ". Probeer een ander of korter woord."} Handschrift dat AI nog niet gelezen heeft, kun je niet vinden.`
+        : "Geen notities in deze periode. Tik op Alles." }));
+      return;
+    }
+    let bijnaKop = false;
+    lijst.replaceChildren(...rijen.flatMap(({ doc, datum, bijna }) => {
+      const li = document.createElement("li"), uit = [li];
+      if (bijna && !bijnaKop) { bijnaKop = true; uit.unshift(Object.assign(document.createElement("li"), { className: "dumpnotes-kop", textContent: "Lijkt erop" })); }
       const blokken = (doc.textBlocks || []).map(blok => blok.text || "").filter(Boolean).join("\n");
       const handschrift = (doc.strokes || []).length;
       if (dumpOpen === doc.id) {
@@ -2695,7 +2709,7 @@
           knoppen.append(schrift);
         }
         li.append(knoppen);
-        return li;
+        return uit;
       }
       const knop = Object.assign(document.createElement("button"), { type: "button", className: "dumpnote" });
       const tekst = [doc.text || "", blokken].join("\n").trim().replace(/^SAMENVATTING\n/, "").split("\n\nUITGESCHREVEN\n")[0];
@@ -2704,11 +2718,19 @@
         Object.assign(document.createElement("b"), { textContent: doc.title || "Notitie" }),
         Object.assign(document.createElement("span"), { className: "dumpnote-tekst", textContent: tekst || (wachtOpAi ? "✨ Wordt nog gelezen, je handschrift staat er al" : handschrift ? "✍️ alleen handschrift" : "Leeg, tik om te typen") })
       );
+      if (vraag) {
+        // Laat het stuk zien waar je zoekwoord staat, ook als dat ver in de notitie zit.
+        knop.querySelector("b").replaceChildren(Z.kleur(doc.title || "Notitie", vraag).knoop);
+        const stuk = [doc.text, blokken, doc.transcript].map(deel => Z.kleur(deel, vraag, 220)).find(deel => deel.raak);
+        if (stuk) knop.querySelector("span").replaceChildren(stuk.knoop);
+      }
+      const wanneer = Z?.datumTekst(datum);
+      if (wanneer) knop.querySelector("b").after(Object.assign(document.createElement("small"), { className: "dumpnote-datum", textContent: wanneer }));
       if (doc.velTaken?.length) knop.append(Object.assign(document.createElement("small"), { textContent: `✓ ${doc.velTaken.length} ${doc.velTaken.length === 1 ? "taak" : "taken"} in WerkHub` }));
       // Een notitie van het notitieblad open je om te lezen: geen toetsenbord, en bovenaan beginnen.
-      knop.addEventListener("click", () => { dumpOpen = doc.id; renderDumpNotities(); if (!doc.blad) $("dumpnote-tekst")?.focus(); });
+      knop.addEventListener("click", () => { dumpOpen = doc.id; renderDumpNotities(); if (!doc.blad && !vraag) $("dumpnote-tekst")?.focus(); });
       li.append(knop);
-      return li;
+      return uit;
     }));
   }
 
@@ -3075,7 +3097,9 @@
       },
       // ---- Notitieblad (notitieblad.js) ----
       openVel,
-      openNotitie(id) { dumpOpen = data.documents.some(doc => doc.id === id) ? id : null; tab("dumpnotes"); $("dumpnote-tekst")?.scrollIntoView({ block: "center" }); },
+      openNotitie(id) { window.WorkplaceZoek?.wis(); dumpOpen = data.documents.some(doc => doc.id === id) ? id : null; tab("dumpnotes"); $("dumpnote-tekst")?.scrollIntoView({ block: "center" }); },
+      // Zoeken of filteren: een open notitie eerst bewaren en dichtdoen.
+      zoekNotities() { if (dumpOpen) { persist(); dumpOpen = null; } renderDumpNotities(); },
       renderNotities() { if (!$("dumpnotes").hidden && !dumpOpen) renderDumpNotities(); },
       velOpen() {
         const doc = data && openVelDoc();
@@ -3106,7 +3130,7 @@
         if (!doc || !folder) throw new Error("De notitiemap ontbreekt.");
         const vorige = { documents: data.documents, activeId: data.activeId };
         const wasActief = data.activeId === doc.id;
-        const klaar = { ...doc, blad: stand, folderId: folder.id,
+        const klaar = { ...doc, blad: stand, folderId: folder.id, gemaakt: doc.gemaakt || Date.now(),
           title: doc.title === "Notitieblad" ? `Notitie ${new Date().toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}` : doc.title };
         data.documents = [...data.documents.filter(item => item !== doc), klaar];   // achteraan = bovenaan bij Notities
         // Een leeg blad, nooit het volle blad van een ander apparaat.

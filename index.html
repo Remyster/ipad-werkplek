@@ -28,6 +28,7 @@
   <script src="./nu.js" defer></script>
   <script src="./ontleed.js" defer></script>
   <script src="./notitieblad.js" defer></script>
+  <script src="./zoek.js" defer></script>
   <script src="./dag.js" defer></script>
   <script src="./plan.js" defer></script>
   <script src="./info.js" defer></script>
@@ -364,6 +365,11 @@ html.app-in-frame .app-wissel{display:none}
     <section id="dumpnotes" hidden>
       <div class="section-heading"><h2>📝 Notities <span id="dumpnotes-aantal"></span></h2><button type="button" id="dumpnotes-nieuw">＋ Nieuwe notitie</button></div>
       <p class="dumpnotes-uitleg">Alles van je notitieblad, met samenvatting, en ook de notities uit WerkHub en NotitieHub. Nieuwste bovenaan. Tik erop om te lezen en te typen; het wordt vanzelf bewaard.</p>
+      <div class="notitie-zoeken">
+        <input id="notitie-zoek" type="search" placeholder="🔎 Zoek in je notities, bijv. pomp LWS" autocomplete="off" enterkeyhint="search" aria-label="Zoek in je notities">
+        <div id="notitie-periode" role="group" aria-label="Periode"><button type="button" data-periode="week" aria-pressed="false">Deze week</button><button type="button" data-periode="maand" aria-pressed="false">Deze maand</button><button type="button" data-periode="alles" aria-pressed="true">Alles</button></div>
+        <p id="notitie-gevonden" role="status"></p>
+      </div>
       <ul id="dumpnotes-lijst" class="dumpnotes-lijst"></ul>
     </section>
     <section id="meetdata" hidden>
