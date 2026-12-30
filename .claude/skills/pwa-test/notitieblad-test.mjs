@@ -25,6 +25,7 @@ async function open(breed, { mag = true } = {}) {
       else { st.ai.push({ prompt: b.prompt }); body = { answer: st.rommel ? "Sorry, dat lukt niet." : '```json\n' + JSON.stringify({ titel: "Notities LWS", samenvatting: "- Sonde 3 geeft 7,2", taken: [{ titel: "Sonde 3 ijken", datum: morgen, tijd: "10:00", soort: "gepland" }, { titel: "Kinney bellen", datum: "2026-02-31", tijd: "9", soort: "doen" }] }) + '\n```' }; }
     } else if (u.includes("/rest/v1/work_tasks") && q.method() === "POST") {
       if (st.faalTaak > 0) { st.faalTaak--; status = 500; body = { message: "stuk" }; } else for (const t of q.postDataJSON()) if (!st.taken.some(x => x.id === t.id)) st.taken.push(t);
+    } else if (u.includes("/rest/v1/work_tasks") && q.method() === "GET" && u.includes("id=in.")) { body = st.taken.filter(t => u.includes(t.id)).map(t => ({ id: t.id, titel: t.titel }));
     } else if (u.includes("/rest/v1/work_tasks") && q.method() === "DELETE") { const id = u.match(/id=eq\.([^&]+)/)[1]; st.wis.push(id); st.taken = st.taken.filter(t => t.id !== id); }
     // De Werkplek leest zijn databaseadres uit de pagina van WerkHub: geef die echt terug.
     if (/github\.io\/solo-leveling\/(index\.html)?($|[?#])/.test(u)) return r.fulfill({ status: 200, contentType: "text/html", headers: { "access-control-allow-origin": "*" }, body: fs.readFileSync(process.env.WERKHUB || path.join(APP, "../WerkHub-taken/index.html"), "utf8") });
@@ -74,6 +75,34 @@ if (doe("rommel")) { const o = await open(820); const { p, st } = o; st.rommel =
 if (doe("toestemming")) { const o = await open(820, { mag: false }); const { p, st } = o; await p.click("#vel-tab"); await teken(p, 3); await p.click("#vel-klaar"); eis(await p.isVisible("#vel-mag") && !st.ai.length && await p.evaluate(() => window.WorkplaceWriting.velOpen().streken > 0), "zonder toestemming niets naar AI"); await p.check("#vel-mag"); await p.click("#vel-klaar"); await p.waitForTimeout(1500); eis(st.taken.length === 2, "na toestemming wel"); await klaar(o, "toestemming"); }
 
 if (doe("stil")) { const o = await open(820); const { p, st } = o; await p.click("#vel-tab"); await teken(p, 3); await p.evaluate(() => { window.WorkplaceVel.kijkStil(); }); await p.waitForTimeout(300); eis(!st.ai.length, "niet meteen vanzelf");
-  await p.evaluate(() => { const n = Date.now; Date.now = () => n() + 16 * 60000; window.WorkplaceVel.kijkStil(); }); await p.waitForTimeout(1500); eis(st.taken.length === 2, "na kwartier stil vanzelf klaar");
+  await p.evaluate(() => { const n = Date.now; Date.now = () => n() + 16 * 60000; window.__n = n; document.dispatchEvent(new Event("visibilitychange")); window.WorkplaceVel.kijkStil(); }); await p.waitForTimeout(400); eis(!st.ai.length && /Schrijf gewoon verder/.test(await p.textContent("#vel-status")), "#74 net terug: eerst 2 minuten de tijd");
+  await p.evaluate(() => { Date.now = () => window.__n() + 19 * 60000; window.WorkplaceVel.kijkStil(); }); await p.waitForTimeout(1500); eis(st.taken.length === 2, "na kwartier stil vanzelf klaar");
   await p.click('[data-tab="writing"]'); eis(await p.isVisible("#folder-buttons") && await p.isVisible("#documents"), "Werkmap werkt nog"); await p.click('[data-folder-key="lws"]'); eis(await p.isVisible("#measurement-editor"), "meetlijst LWS opent"); await klaar(o, "stil"); }
+
+if (doe("open")) { const o = await open(820); const { p, st } = o; const W = f => p.evaluate(f); // #71
+  await p.click("#vel-tab"); await teken(p, 3); const id = await W(() => window.WorkplaceWriting.velOpen().id); st.faalAI = 1; await p.click("#vel-klaar"); await tot(p, () => /lukte nog niet/.test(document.getElementById("vel-status").textContent));
+  await p.evaluate(id => window.WorkplaceWriting.openNotitie(id), id); await p.click("#dumpnote-tekst"); await p.keyboard.type("Zelf erbij"); await p.evaluate(id => window.WorkplaceVel.opnieuw(id), id); await tot(p, id => window.WorkplaceWriting.velInfo(id).stand === "klaar", id);
+  let v = await p.inputValue("#dumpnote-tekst"); eis(/^Zelf erbij/.test(v) && /SAMENVATTING/.test(v), "#71 open vak krijgt de samenvatting erbij"); eis(await p.locator(".vel-taken p").count() === 2, "#71 taken staan er meteen bij");
+  await p.keyboard.type("!"); await p.click(".dumpnote-klaar"); const t = await p.evaluate(id => window.WorkplaceWriting.velInfo(id).tekst, id); eis(/^Zelf erbij!/.test(t) && /SAMENVATTING/.test(t) && /UITGESCHREVEN/.test(t), "#71 Klaar wist niets " + t.slice(0, 40));
+  await p.evaluate(id => window.WorkplaceWriting.openNotitie(id), id); await p.locator(".vel-taken p button").first().click(); await p.waitForTimeout(400); eis(st.taken.length === 1, "taak weggehaald");
+  await p.locator(".vel-taken > button").click(); await p.waitForTimeout(200); await tot(p, id => window.WorkplaceWriting.velInfo(id).stand === "klaar", id); const t2 = await p.evaluate(id => window.WorkplaceWriting.velInfo(id), id);
+  eis((t2.tekst.match(/SAMENVATTING/g) || []).length === 1 && /^Zelf erbij!/.test(t2.tekst), "opnieuw lezen vervangt de oude samenvatting"); eis(st.taken.length === 1 && t2.taken.length === 1, "opnieuw lezen: geen dubbele, weggehaalde taak blijft weg " + st.taken.length); await klaar(o, "open"); }
+
+if (doe("twee")) { const a = await open(820), b = await open(820); // #72 en #73
+  await a.p.click("#vel-tab"); await teken(a.p, 3); const id = await a.p.evaluate(() => window.WorkplaceWriting.velOpen().id); await a.p.evaluate(() => { window.WorkplaceVel.kijkStil(); });
+  const rij = async (van, i) => van.p.evaluate(i => { const d = window.WorkplaceWriting.syncDocs().find(d => d.id === i); return { id: d.id, kind: d.kind, title: d.title, folder_title: d.folder_title, data: JSON.parse(d.json), deleted: false }; }, i);
+  const r1 = await rij(a, id); await b.p.click("#vel-tab"); const eigen = await b.p.evaluate(() => window.WorkplaceWriting.velOpen().id); await teken(b.p, 1); await b.p.evaluate(r => window.WorkplaceWriting.applyRemote([r]), r1);
+  eis(await b.p.evaluate(() => window.WorkplaceWriting.velOpen().id) === eigen, "#73 eerst het zichtbare blad");
+  const later = o => o.p.evaluate(() => { window.WorkplaceVel.kijkStil(); const n = Date.now; Date.now = () => n() + 20 * 60000; window.WorkplaceVel.kijkStil(); });
+  await later(b); await b.p.waitForTimeout(1500); eis(await b.p.evaluate(i => window.WorkplaceWriting.velInfo(i).stand, id) === "open", "#72 ander apparaat rondt jouw blad niet vanzelf af"); eis(await b.p.evaluate(i => window.WorkplaceWriting.velInfo(i).stand, eigen) === "klaar", "#73 eigen blad wel");
+  eis(await b.p.evaluate(() => window.WorkplaceWriting.velOpen().streken) === 0, "#73 daarna een leeg blad, niet dat van het andere apparaat");
+  // Toch allebei hetzelfde blad met de hand afronden: dezelfde nummers, dus geen dubbele taken.
+  b.st.taken.length = 0; await b.p.evaluate(i => { window.WorkplaceWriting.openDocument(i); document.body.classList.add("vel-modus"); window.WorkplaceVel.klaar(); }, id); await tot(b.p, i => window.WorkplaceWriting.velInfo(i)?.stand === "klaar", id);
+  await a.p.click("#vel-klaar"); await tot(a.p, i => window.WorkplaceWriting.velInfo(i)?.stand === "klaar", id);
+  eis(a.st.taken.length === 2 && a.st.taken.map(t => t.id).join() === b.st.taken.map(t => t.id).join(), "#72 zelfde taaknummers op twee apparaten " + a.st.taken.length + "/" + b.st.taken.length); await klaar(a, "twee a"); await klaar(b, "twee b"); }
+
+if (doe("botsing")) { const o = await open(820); const { p, st } = o; await p.click("#vel-tab"); await teken(p, 3); const id = await p.evaluate(() => window.WorkplaceWriting.velOpen().id);
+  const nr = n => p.evaluate(async t => { const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))).slice(0, 16); h[6] = (h[6] & 15) | 64; h[8] = (h[8] & 63) | 128; const x = Array.from(h, b => b.toString(16).padStart(2, "0")).join(""); return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`; }, `${id}:${n}`);
+  st.taken.push({ id: await nr(1), titel: "Sonde 3 nog ijken" }, { id: await nr(2), titel: "Pomp smeren" }); await p.click("#vel-klaar"); await tot(p, i => window.WorkplaceWriting.velInfo(i)?.stand === "klaar", id);
+  eis(st.taken.length === 3 && st.taken.some(t => t.titel === "Kinney bellen") && st.taken.filter(t => /onde 3/.test(t.titel)).length === 1, "andere taak op hetzelfde nummer valt niet weg " + st.taken.map(t => t.titel)); await klaar(o, "botsing"); }
 console.log(`${DEEL || "alles"}: ${goed} goed, ${fout} fout`); await browser.close(); server.close(); process.exit(fout ? 1 : 0);

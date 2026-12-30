@@ -99,7 +99,31 @@
   }
 
   // ---- Taken in WerkHub ----
-  async function maakTaken(taken, titel) {
+  // Vast id uit blad en volgnummer: leest een tweede apparaat hetzelfde blad, dan zijn het dezelfde taken.
+  async function vastId(tekst) {
+    const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(tekst))).slice(0, 16);
+    h[6] = (h[6] & 15) | 64; h[8] = (h[8] & 63) | 128;
+    const x = Array.from(h, b => b.toString(16).padStart(2, "0")).join("");
+    return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+  }
+  // Zelfde taak, iets anders opgeschreven? Andere getallen = een andere taak (sonde 3 of sonde 4).
+  function lijktOp(a, b) {
+    const woorden = t => new Set(String(t).toLowerCase().match(/[\p{L}\d]+/gu) || []);
+    const x = woorden(a), y = woorden(b), cijfers = s => [...s].filter(w => /\d/.test(w)).sort().join(" ");
+    if (cijfers(x) !== cijfers(y)) return false;
+    return [...x].filter(w => y.has(w)).length / Math.max(1, Math.min(x.size, y.size)) >= 0.5;
+  }
+  async function maakTaken(taken, titel, docId) {
+    if (!taken.length) return;
+    await plaatsTaken(taken, titel);
+    // Stond er al een taak op dit nummer die over iets anders gaat, dan mag deze niet stil wegvallen.
+    const er = await window.WorkplaceWerkhub.call(`work_tasks?id=in.(${taken.map(taak => taak.id).join(",")})&select=id,titel`);
+    const anders = taken.filter(taak => { const r = (Array.isArray(er) ? er : []).find(rij => rij.id === taak.id); return r && !lijktOp(r.titel, taak.titel); });
+    if (!anders.length) return;
+    for (const taak of anders) taak.id = await vastId(`${docId}:${taak.titel.toLowerCase()}`);
+    await plaatsTaken(anders, titel);
+  }
+  async function plaatsTaken(taken, titel) {
     const nu = new Date().toISOString();
     await window.WorkplaceWerkhub.call("work_tasks?on_conflict=id", {
       method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
@@ -113,7 +137,8 @@
   async function haalTaakWeg(docId, taakId) {
     await window.WorkplaceWerkhub.call(`work_tasks?id=eq.${encodeURIComponent(taakId)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
     const vel = W().velInfo(docId);
-    if (vel) W().velUpdate(docId, { velTaken: vel.taken.filter(taak => taak.id !== taakId) });
+    if (vel) W().velUpdate(docId, { velTaken: vel.taken.filter(taak => taak.id !== taakId),
+      velWeg: [...vel.weg, ...vel.taken.filter(taak => taak.id === taakId).map(taak => taak.titel)].slice(-50) });
   }
 
   // ---- Wachtrij ----
@@ -127,23 +152,30 @@
       const tekst = await leesBlad(id);
       if (!tekst) throw new Error("Er kwam geen tekst uit het handschrift.");
       let uit = null;
-      try { uit = await vatSamen([vel.getypt, tekst].filter(Boolean).join("\n"), vel.vakjes); }
+      try { uit = await vatSamen([vel.aiTekst ? vel.getypt.replace(vel.aiTekst, "").trim() : vel.getypt, tekst].filter(Boolean).join("\n"), [...vel.vakjes, ...vel.taken.map(taak => taak.titel), ...vel.weg]); }
       catch (error) { if (!/bruikbaar|JSON|Unexpected|Expected/i.test(error.message || "")) throw error; }
       vel = W().velInfo(id);
       if (!vel || vel.stand !== "wacht") return;   // intussen weggegooid of teruggezet
       const titel = uit?.titel || window.WorkplaceSmart?.makeTitle(tekst) || "Notitie";
       const inhoud = uit?.samenvatting ? `SAMENVATTING\n${uit.samenvatting}\n\nUITGESCHREVEN\n${tekst}` : tekst;
-      const taken = (uit?.taken || []).map(taak => ({ ...taak, id: crypto.randomUUID() }));
+      const nieuw = [];
+      for (const taak of uit?.taken || []) nieuw.push({ ...taak, id: await vastId(`${id}:${vel.nr + nieuw.length + 1}`) });
+      const taken = [...vel.taken, ...nieuw];
+      // Opnieuw gelezen: de vorige samenvatting vervangen. Heb je die zelf aangepast, dan komt de nieuwe eronder.
+      const samen = vel.aiTekst && vel.tekst.includes(vel.aiTekst) ? vel.tekst.replace(vel.aiTekst, () => inhoud) : [vel.tekst, inhoud].filter(Boolean).join("\n\n");
       // Eerst de notitie bewaren, dan pas de taken versturen.
-      const bewaard = W().velUpdate(id, { title: titel, text: [vel.tekst, inhoud].filter(Boolean).join("\n\n").slice(0, 20000),
-        transcript: tekst.slice(0, 20000), velTaken: taken, blad: taken.length ? "taken" : "klaar" });
+      const bewaard = W().velUpdate(id, { title: titel, text: samen.slice(0, 20000), velTekst: inhoud, velNr: vel.nr + nieuw.length,
+        transcript: tekst.slice(0, 20000), velTaken: taken, blad: nieuw.length ? "taken" : "klaar" });
       if (!bewaard) throw new Error("Bewaren op dit apparaat lukte niet.");
       vel = W().velInfo(id);
-      if (!taken.length) { uitRij(id); W().notify(`📝 "${titel}" staat bij Notities. ${uit ? "Geen taken gevonden." : "Samenvatten lukte niet, de tekst staat er wel."}`, "Bekijk", () => W().openNotitie(id)); return; }
+      if (!nieuw.length) { uitRij(id); W().notify(`📝 "${titel}" staat bij Notities. ${uit ? taken.length ? "Geen nieuwe taken." : "Geen taken gevonden." : "Samenvatten lukte niet, de tekst staat er wel."}`, "Bekijk", () => W().openNotitie(id)); return; }
     }
     if (vel.stand === "taken") {
-      if (vel.taken.length) await maakTaken(vel.taken, vel.titel);
-      W().velUpdate(id, { blad: "klaar" });
+      // Alleen wat nog niet verstuurd is: een taak die je in WerkHub weggooide komt niet terug.
+      const nieuw = vel.taken.filter(taak => !taak.ok).map(taak => ({ ...taak }));
+      const oudeIds = nieuw.map(taak => taak.id);
+      await maakTaken(nieuw, vel.titel, id);
+      W().velUpdate(id, { blad: "klaar", velTaken: vel.taken.map(taak => { const i = oudeIds.indexOf(taak.id); return i < 0 ? taak : { ...nieuw[i], ok: true }; }) });
       uitRij(id);
       const n = vel.taken.length;
       W().notify(`📝 "${vel.titel}" staat bij Notities, met ${n} ${n === 1 ? "taak" : "taken"} in WerkHub.`, "Bekijk", () => W().openNotitie(id));
@@ -164,6 +196,7 @@
     if (rij().some(item => !item.pogingen)) setTimeout(loop, 500);
   }
   function opnieuw(id) {
+    if (W().velInfo(id)?.stand === "klaar" && mag()) W().velUpdate(id, { blad: "wacht" });
     schrijf(RIJ_KEY, [...rij().filter(item => item.id !== id), { id }]);
     if (!mag()) { W().notify("Zet eerst op ✍️ Notitieblad aan dat AI je handschrift mag lezen."); return; }
     W().notify("✨ Wordt gelezen…");
@@ -171,32 +204,50 @@
   }
 
   // ---- Klaar ----
-  function klaar(vanzelf = false) {
+  function klaar(vanzelf = false, welk = null) {
     try {
-      const vel = W().velOpen();
+      const vel = welk || W().velOpen();
       if (!vel || (!vel.streken && !vel.getypt)) { if (!vanzelf) zeg("Het blad is nog leeg."); return; }
       if (!mag()) { if (!vanzelf) { $("vel-toestemming").hidden = false; zeg("Zet het vinkje aan, dan leest AI je blad en maakt de samenvatting."); } return; }
-      const id = W().velKlaar(vel.streken ? "wacht" : "klaar");
+      const id = W().velKlaar(vel.streken ? "wacht" : "klaar", vel.id);
       if (!vel.streken) { zeg("Je getypte tekst staat bij Notities."); return; }
       schrijf(RIJ_KEY, [...rij().filter(item => item.id !== id), { id }]);
-      stil = { id: "", streken: 0, sinds: 0 };
+      delete stil[id]; schrijf(STIL_KEY, stil);
       zeg(vanzelf ? "✨ Je vorige blad is klaar en wordt gelezen…" : "✨ Wordt gelezen. Je kunt meteen verder op een nieuw blad.");
       loop();
     } catch (error) { zeg(error.message || String(error), "fout"); }
   }
 
-  // Kwartier niets geschreven, ook als de app intussen dicht was: dan ben je klaar.
-  const STIL_KEY = "remy-ipad-vel-stil";
-  let stil = lees(STIL_KEY, { id: "", streken: 0, sinds: 0 });
+  // Kwartier niets geschreven, ook als de app intussen dicht was: dan ben je klaar. Alleen voor
+  // bladen waarop je op dit apparaat het laatst schreef. Kom je net terug op het blad, dan krijg je
+  // eerst 2 minuten om verder te schrijven.
+  const STIL_KEY = "remy-ipad-vel-stil", TERUG_MS = 2 * 60000;
+  let stil = lees(STIL_KEY, {}), terug = Date.now(), wachtMelding = false;
+  if (!stil || typeof stil !== "object" || "sinds" in stil) stil = {};
   function kijkStil() {
-    const vel = W()?.velOpen?.();
-    if (!vel || vel.streken < MIN_STREKEN || W().isDrawing()) return;
-    if (stil.id !== vel.id || stil.streken !== vel.streken) { stil = { id: vel.id, streken: vel.streken, sinds: Date.now() }; schrijf(STIL_KEY, stil); return; }
-    if (mag() && Date.now() - stil.sinds > STIL_MS) klaar(true);
+    if (!W()?.velStil || W().isDrawing()) return;
+    for (const vel of W().velStil()) {
+      const vorige = stil[vel.id];
+      if (!vorige || vorige.streken !== vel.streken) {
+        stil[vel.id] = { streken: vel.streken, sinds: Date.now() }; schrijf(STIL_KEY, stil);
+        if (wachtMelding && vel.zichtbaar) { wachtMelding = false; zeg(""); }
+        continue;
+      }
+      if (vel.streken < MIN_STREKEN || !mag() || Date.now() - vorige.sinds <= STIL_MS) continue;
+      if (vel.zichtbaar && Date.now() - terug < TERUG_MS) {
+        if (!wachtMelding) { wachtMelding = true; zeg("Nog niet klaar? Schrijf gewoon verder. Anders lees ik dit blad over 2 minuten."); }
+        continue;
+      }
+      wachtMelding = false;
+      klaar(true, vel);
+    }
   }
+  const hier = () => { try { W()?.velVanHier?.(); } catch (error) { /* nog niet geladen */ } };
+  $("drawing").addEventListener("pointerup", () => setTimeout(hier, 0));
+  $("writing").addEventListener("input", hier);
 
   $("vel-tab").addEventListener("click", () => {
-    try { W().openVel(); $("vel-toestemming").hidden = mag(); if (!bezig && $("vel-status").dataset.soort !== "fout") zeg(""); }
+    try { W().openVel(); terug = Date.now(); $("vel-toestemming").hidden = mag(); if (!bezig && $("vel-status").dataset.soort !== "fout") zeg(""); }
     catch (error) { W()?.notify(error.message || String(error)); }
   });
   $("vel-klaar").addEventListener("click", () => klaar(false));
@@ -206,7 +257,7 @@
     if ($("vel-mag").checked) { $("vel-toestemming").hidden = true; zeg("Aan. Tik op Klaar als je uitgeschreven bent."); loop(); }
   });
   setInterval(() => { if (document.visibilityState === "visible") { kijkStil(); loop(); } }, 30000);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(() => { kijkStil(); loop(); }, 1500); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { terug = Date.now(); setTimeout(() => { kijkStil(); loop(); }, 1500); } });
   window.addEventListener("online", loop);
   setTimeout(() => { kijkStil(); loop(); }, 6000);
 

@@ -2632,6 +2632,8 @@
       $("dumpnote-tekst")?.focus();
     } catch (error) { report(error); }
   }
+  let dumpVeld = null;   // het vak van de notitie die nu open staat
+  const verversVeld = id => { if (dumpOpen && dumpVeld?.id === dumpOpen && (!id || id === dumpOpen) && !$("dumpnotes").hidden) dumpVeld.ververs(); };
   function renderDumpNotities() {
     const lijst = $("dumpnotes-lijst");
     if (!lijst || !data) return;
@@ -2653,9 +2655,30 @@
         const titel = Object.assign(document.createElement("input"), { type: "text", value: doc.title || "", maxLength: 120, placeholder: "Titel", className: "dumpnote-titel" });
         const tekst = Object.assign(document.createElement("textarea"), { id: "dumpnote-tekst", value: doc.text || "", maxLength: 20000, rows: 8, placeholder: "Typ je notitie…" });
         tekst.setAttribute("lang", "nl");
-        const bewaar = () => { doc.title = titel.value.trim() || "Notitie"; doc.text = tekst.value; persistSoon(); };
+        // Alleen bewaren wat je zelf aanpast. AI of een ander apparaat kan de notitie intussen
+        // aangevuld hebben; een oud vak mag dat nooit overschrijven.
+        const nuDoc = () => data.documents.find(item => item.id === doc.id) || doc;
+        let vorigeTitel = titel.value, vorigeTekst = tekst.value;
+        const bewaar = () => {
+          const d = nuDoc();
+          if (titel.value !== vorigeTitel) { d.title = titel.value.trim() || "Notitie"; vorigeTitel = titel.value; }
+          if (tekst.value !== vorigeTekst) { d.text = tekst.value; vorigeTekst = tekst.value; }
+          persistSoon();
+        };
         titel.addEventListener("input", bewaar);
         tekst.addEventListener("input", bewaar);
+        dumpVeld = { id: doc.id, ververs() {
+          if (!tekst.isConnected) return;
+          const d = nuDoc();
+          if (titel.value !== (d.title || "") && document.activeElement !== titel) { titel.value = d.title || ""; vorigeTitel = titel.value; }
+          if (tekst.value !== (d.text || "")) {
+            const plek = document.activeElement === tekst ? [tekst.selectionStart, tekst.selectionEnd] : null;
+            tekst.value = d.text || ""; vorigeTekst = tekst.value;
+            if (plek) tekst.setSelectionRange(...plek);
+          }
+          const oud = li.querySelector(".vel-taken");
+          if (d.blad) { const vers = velTakenLijst(d); if (oud) oud.replaceWith(vers); else tekst.after(vers); }
+        } };
         const klaar = Object.assign(document.createElement("button"), { type: "button", textContent: "✓ Klaar", className: "dumpnote-klaar" });
         klaar.addEventListener("click", () => { bewaar(); persist(); dumpOpen = null; renderDumpNotities(); });
         li.append(titel, tekst);
@@ -2694,8 +2717,13 @@
   // "taken" = gelezen, taken nog versturen, "klaar". Zonder blad: een gewoon schrift, zoals altijd.
   function openVelDoc() {
     const open = data.documents.filter(doc => doc.blad === "open");
+    const zichtbaar = open.find(doc => doc.id === data.activeId);   // altijd eerst het blad dat je voor je hebt
+    if (zichtbaar) return zichtbaar;
     return open.filter(doc => doc.strokes.length || doc.text.trim()).pop() || open.pop() || null;
   }
+  // Alleen het apparaat waarop het laatst geschreven is, rondt een stil blad vanzelf af (velVan gaat mee in de sync).
+  const APPARAAT = (() => { try { let id = localStorage.getItem("remy-ipad-apparaat"); if (!id) { id = crypto.randomUUID(); localStorage.setItem("remy-ipad-apparaat", id); } return id; } catch (error) { return crypto.randomUUID(); } })();
+  function velVanHier() { const doc = data && active(); if (doc?.blad === "open" && doc.velVan !== APPARAAT) { doc.velVan = APPARAAT; persistSoon(); } }
   function nieuwVel() {
     const doc = M.createDocument("page", crypto.randomUUID());
     doc.title = "Notitieblad";
@@ -2717,12 +2745,9 @@
   function velTakenLijst(doc) {
     const vak = document.createElement("div");
     vak.className = "vel-taken";
-    if (doc.blad === "wacht" || doc.blad === "taken") {
-      const knop = Object.assign(document.createElement("button"), { type: "button", textContent: "✨ Opnieuw lezen" });
-      knop.addEventListener("click", () => window.WorkplaceVel.opnieuw(doc.id));
-      vak.append(knop);
-      return vak;
-    }
+    const lees = Object.assign(document.createElement("button"), { type: "button", textContent: "✨ Opnieuw lezen" });
+    lees.addEventListener("click", () => window.WorkplaceVel.opnieuw(doc.id));
+    if (doc.blad === "wacht" || doc.blad === "taken") { vak.append(lees); return vak; }
     for (const taak of doc.velTaken || []) {
       const rij = document.createElement("p");
       const weg = Object.assign(document.createElement("button"), { type: "button", textContent: "✕", ariaLabel: `Taak ${taak.titel} weghalen uit WerkHub` });
@@ -2735,6 +2760,7 @@
       rij.append(Object.assign(document.createElement("span"), { textContent: `✓ ${taak.titel}${dag ? ` · ${dag}` : ""}${taak.tijd ? ` ${taak.tijd}` : ""}` }), weg);
       vak.append(rij);
     }
+    if ((doc.strokes || []).length) vak.append(lees);
     return vak;
   }
 
@@ -2993,7 +3019,7 @@
           persist();
           if (activeChanged) selectDocument(); else { list(); renderFolderButtons(); }
         }
-        if (changed && !$("dumpnotes")?.hidden && !dumpOpen) renderDumpNotities();
+        if (changed && !$("dumpnotes")?.hidden) { if (dumpOpen) verversVeld(); else renderDumpNotities(); }
         return result;
       },
       // ---- voor slim.js / nu.js (zoeken, prullenbak, versies, vakjes) ----
@@ -3055,11 +3081,13 @@
         const doc = data && openVelDoc();
         return doc ? { id: doc.id, streken: doc.strokes.length, getypt: doc.text.trim() || (doc.textBlocks || []).length > 0 } : null;
       },
+      velVanHier,
+      velStil() { return data ? data.documents.filter(doc => doc.blad === "open" && doc.velVan === APPARAAT).map(doc => ({ id: doc.id, streken: doc.strokes.length, zichtbaar: doc.id === data.activeId && document.body.classList.contains("vel-modus") && !$("writing").hidden })) : []; },
       velInfo(id) {
         const doc = data.documents.find(item => item.id === id);
         if (!doc || !doc.blad) return null;
         return { stand: doc.blad, titel: doc.title, tekst: doc.text.trim(), getypt: [doc.text, ...(doc.textBlocks || []).map(blok => blok.text)].join("\n").trim(),
-          taken: doc.velTaken || [], vakjes: doc.strokes.filter(stroke => stroke.box?.title).map(stroke => stroke.box.title) };
+          taken: doc.velTaken || [], weg: doc.velWeg || [], nr: doc.velNr || 0, aiTekst: doc.velTekst || "", vakjes: doc.strokes.filter(stroke => stroke.box?.title).map(stroke => stroke.box.title) };
       },
       velUpdate(id, velden) {
         const doc = data.documents.find(item => item.id === id);
@@ -3067,21 +3095,23 @@
         const vorige = { ...doc };
         Object.assign(doc, velden);
         if (velden.transcript !== undefined) doc.transcriptStrokes = doc.strokes.length;
-        if (persist()) { if (id === data.activeId) { $("title").value = doc.title; $("text").value = doc.text; } return true; }
+        if (persist()) { if (id === data.activeId) { $("title").value = doc.title; $("text").value = doc.text; } verversVeld(id); return true; }
         Object.assign(doc, vorige);
         return false;
       },
       // Het blad naar 📝 Notities schuiven en een nieuw leeg blad klaarleggen.
-      velKlaar(stand) {
+      velKlaar(stand, id) {
         finish();
-        const doc = openVelDoc(), folder = dumpMap();
+        const doc = id ? data.documents.find(item => item.id === id && item.blad === "open") : openVelDoc(), folder = dumpMap();
         if (!doc || !folder) throw new Error("De notitiemap ontbreekt.");
         const vorige = { documents: data.documents, activeId: data.activeId };
         const wasActief = data.activeId === doc.id;
         const klaar = { ...doc, blad: stand, folderId: folder.id,
           title: doc.title === "Notitieblad" ? `Notitie ${new Date().toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}` : doc.title };
         data.documents = [...data.documents.filter(item => item !== doc), klaar];   // achteraan = bovenaan bij Notities
-        const nieuw = data.documents.find(item => item.blad === "open") || nieuwVel();
+        // Een leeg blad, nooit het volle blad van een ander apparaat.
+        const leeg = item => item.blad === "open" && !item.strokes.length && !item.text.trim() && !(item.textBlocks || []).length;
+        const nieuw = data.documents.find(leeg) || nieuwVel();
         if (wasActief) data.activeId = nieuw.id;
         if (!persist()) { data.documents = vorige.documents; data.activeId = vorige.activeId; throw new Error("Bewaren lukte niet, je blad staat er nog."); }
         if (wasActief) selectDocument(); else list();
@@ -3145,7 +3175,7 @@
         return selection.indexes.map(index => active().strokes[index]).filter(Boolean);
       },
       strokeBounds,
-      changed() { persist(); render(); },
+      changed() { velVanHier(); persist(); render(); },
       refresh() { render(); },
       importFromSync(row) {
         finish();
