@@ -18,36 +18,81 @@
   const KEY = APP + "_seizoen_v1", DAGKEY = APP + "_seizoen_effect_dag";
 
   const S = {
-    sinterklaas: { naam: "Sinterklaas", teken: "🎁", effect: "pepernoten", feest: [12, 5], pal: ["232,71,63", "242,193,78", "79,143,232", "167,123,232", "76,195,138", "242,140,56"], aftel: n => n === 0 ? "Pakjesavond!" : `nog ${n} ${n === 1 ? "nachtje" : "nachtjes"} tot pakjesavond` },
-    kerst:       { naam: "Kerst",       teken: "🎄", effect: "sneeuw",     feest: [12, 25], pal: ["76,184,106", "232,74,74", "242,193,78", "95,200,232", "194,65,107", "200,214,222"], aftel: n => n === 0 ? "Fijne kerst!" : `nog ${n} ${n === 1 ? "dag" : "dagen"} tot kerst` },
-    oudjaar:     { naam: "Oud & nieuw", teken: "🎆", effect: "glitter",    feest: [12, 31], pal: ["242,193,78", "232,90,168", "90,139,240", "157,123,240", "170,182,196", "242,154,74"], aftel: n => n === 0 ? "Oudejaarsavond!" : `nog ${n} ${n === 1 ? "dag" : "dagen"} tot oudjaar` },
+    sinterklaas: { naam: "Sinterklaas", teken: "🎁", effect: "pepernoten", pal: ["232,71,63", "242,193,78", "79,143,232", "167,123,232", "76,195,138", "242,140,56"] },
+    kerst:       { naam: "Kerst",       teken: "🎄", effect: "sneeuw",     pal: ["76,184,106", "232,74,74", "242,193,78", "95,200,232", "194,65,107", "200,214,222"] },
+    oudjaar:     { naam: "Oud & nieuw", teken: "🎆", effect: "glitter",    pal: ["242,193,78", "232,90,168", "90,139,240", "157,123,240", "170,182,196", "242,154,74"] },
     winter:      { naam: "Winter",      teken: "❄️", effect: "sneeuw",     pal: ["143,208,242", "180,156,240", "126,224,200", "90,139,240", "242,168,200", "176,196,214"] },
     lente:       { naam: "Lente",       teken: "🌷", effect: "bloesem",    pal: ["242,154,184", "142,212,106", "242,212,90", "185,156,240", "124,196,242", "245,168,122"] },
-    koningsdag:  { naam: "Koningsdag",  teken: "👑", effect: "oranje",     feest: [4, 27], pal: ["245,154,46", "232,74,74", "79,127,232", "242,193,78", "108,196,138", "200,200,200"], aftel: n => n === 0 ? "Fijne Koningsdag!" : `nog ${n} ${n === 1 ? "dag" : "dagen"} tot Koningsdag` },
+    koningsdag:  { naam: "Koningsdag",  teken: "👑", effect: "oranje",     pal: ["245,154,46", "232,74,74", "79,127,232", "242,193,78", "108,196,138", "200,200,200"] },
+    pasen:       { naam: "Pasen",       teken: "🐣", effect: "eitjes",     pal: ["176,212,84", "250,214,92", "196,160,240", "248,170,140", "126,206,226", "246,160,190"] },
+    pinksteren:  { naam: "Pinksteren",  teken: "🕊️", effect: "veertjes",   pal: ["190,150,236", "240,110,90", "246,196,92", "130,196,240", "150,206,130", "196,206,220"] },
     zomer:       { naam: "Zomer",       teken: "☀️", effect: null,         pal: ["245,197,66", "63,207,196", "242,122,106", "79,163,232", "240,106,142", "168,216,74"] },
     herfst:      { naam: "Herfst",      teken: "🍂", effect: "blaadjes",   pal: ["232,135,58", "201,87,58", "217,174,58", "176,74,90", "140,168,90", "160,104,62"] }
   };
 
+  /* FEESTDAGEN (1 jan 2027): dit blok is letterlijk gelijk in de AI Hub en seizoen.js, en
+     nagebouwd in Seizoen.kt (NotitieHub). Rekent met hele dagen in UTC, dus zomertijd telt niet mee. */
+  const dagNr = (j, m, d) => Date.UTC(j, m - 1, d) / 864e5;
+  // Eerste paasdag (rekenregel van Meeus/Jones/Butcher, geldig voor elk jaar).
+  function pasen(j) {
+    const a = j % 19, b = Math.floor(j / 100), c = j % 100, e = b % 4, f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - Math.floor(b / 4) - g + 15) % 30;
+    const l = (32 + 2 * e + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const s = h + l - 7 * m + 114;
+    return dagNr(j, Math.floor(s / 31), s % 31 + 1);
+  }
+  // Koningsdag is 27 april, maar 26 april als de 27e een zondag is (dag 0 = donderdag 1-1-1970).
+  const koningsdag = j => { const n = dagNr(j, 4, 27); return (n + 4) % 7 === 0 ? n - 1 : n; };
+  // tekst: wat er op de dag zelf staat en, bij meerdere dagen, op de dagen erna. Zo telt 1 januari
+  // bij oudjaar en tweede kerstdag bij kerst, in plaats van bijna een jaar vooruit te tellen.
+  const FEESTEN = {
+    goedevrijdag: { dag: j => pasen(j) - 2,        tekst: ["Goede Vrijdag"] },   // ingetogen: telt niet af, geen effect
+    pasen:        { dag: pasen,                    tekst: ["Vrolijk Pasen!", "Fijne tweede paasdag!"], tot: "Pasen" },
+    koningsdag:   { dag: koningsdag,               tekst: ["Fijne Koningsdag!"], tot: "Koningsdag" },
+    hemelvaart:   { dag: j => pasen(j) + 39,       tekst: ["Fijne Hemelvaartsdag!"], tot: "Hemelvaart" },
+    pinksteren:   { dag: j => pasen(j) + 49,       tekst: ["Fijn Pinksteren!", "Fijne tweede pinksterdag!"], tot: "Pinksteren" },
+    sinterklaas:  { dag: j => dagNr(j, 12, 5),     tekst: ["Pakjesavond!"], tot: "pakjesavond", nachtjes: true },
+    kerst:        { dag: j => dagNr(j, 12, 25),    tekst: ["Fijne kerst!", "Fijne kerst!"], tot: "kerst" },
+    oudjaar:      { dag: j => dagNr(j, 12, 31),    tekst: ["Oudejaarsavond!", "Gelukkig nieuwjaar!"], tot: "oudjaar" }
+  };
+  const vandaagNr = d => dagNr(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  // De feestdag van vandaag, of anders de aftelling naar de eerstvolgende uit de lijst.
+  function feestTekst(d, lijst) {
+    const nu = vandaagNr(d), j = d.getFullYear();
+    let beste = null;
+    for (const k of lijst) for (const jaar of [j - 1, j, j + 1]) {
+      const f = FEESTEN[k], n = f.dag(jaar) - nu;
+      if (n <= 0 && -n < f.tekst.length) return f.tekst[-n];
+      if (n > 0 && f.tot && (!beste || n < beste.n)) beste = { n, f };
+    }
+    const { n, f } = beste;
+    return `nog ${n} ${f.nachtjes ? (n === 1 ? "nachtje" : "nachtjes") : (n === 1 ? "dag" : "dagen")} tot ${f.tot}`;
+  }
+  // Zelf een feest gekozen: dan telt hij naar dat feest. Anders (of bij winter, lente, zomer,
+  // herfst) naar de eerstvolgende feestdag van het hele jaar.
+  function tekstVoor(d, keuze) {
+    const eigen = keuze === "pasen" ? ["goedevrijdag", "pasen"] : FEESTEN[keuze] ? [keuze] : Object.keys(FEESTEN);
+    return feestTekst(d, eigen);
+  }
+  // Welk seizoen hoort bij een datum (Nederlandse kalender).
   function seizoenVoor(d) {
-    const m = d.getMonth() + 1, md = m * 100 + d.getDate();
-    if (md >= 1114 && md <= 1205) return "sinterklaas";
+    const m = d.getMonth() + 1, md = m * 100 + d.getDate(), nu = vandaagNr(d), j = d.getFullYear();
+    if (md >= 1114 && md <= 1205) return "sinterklaas";   // intocht tot pakjesavond
     if (md >= 1206 && md <= 1226) return "kerst";
     if (md >= 1227 || md <= 101) return "oudjaar";
-    if (md >= 426 && md <= 427) return "koningsdag";
+    const kd = koningsdag(j) - nu, p = pasen(j) - nu, pi = p + 49;
+    if (kd === 0 || kd === 1) return "koningsdag";        // gaat altijd voor
+    if (p <= 14 && p >= -1) return "pasen";               // twee weken ervoor t/m tweede paasdag
+    if (pi <= 7 && pi >= -1) return "pinksteren";         // een week ervoor t/m tweede pinksterdag
     if (m <= 2) return "winter";
     if (m <= 5) return "lente";
     if (m <= 8) return "zomer";
-    return "herfst";
+    return "herfst";                                      // sep t/m 13 nov
   }
+  const isGoedeVrijdag = d => pasen(d.getFullYear()) - vandaagNr(d) === 2;
   const lees = () => { try { return Object.assign({ keuze: "auto", effect: true }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return { keuze: "auto", effect: true }; } };
   const bewaar = st => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* privévenster */ } };
   const actief = st => (st.keuze !== "auto" && S[st.keuze]) ? st.keuze : seizoenVoor(new Date());
-  function dagenTot(maand, dag) {
-    const nu = new Date(); nu.setHours(0, 0, 0, 0);
-    let doel = new Date(nu.getFullYear(), maand - 1, dag);
-    if (doel < nu) doel = new Date(nu.getFullYear() + 1, maand - 1, dag);
-    return Math.round((doel - nu) / 864e5);
-  }
 
   const css = document.createElement("style");
   css.id = "seizoen-css";
@@ -59,12 +104,12 @@ html[data-seizoen] body{background-attachment:fixed}
 .seizoen-chip{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:3px 10px;border-radius:999px;cursor:pointer;
   font:600 12px/1.3 system-ui,-apple-system,sans-serif;letter-spacing:0;text-transform:none;white-space:nowrap;vertical-align:middle;min-height:0;
   flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
-  color:color-mix(in srgb,rgb(var(--s1)) 55%,#1a1a1a);background:rgba(var(--s1),.14);border:1px solid rgba(var(--s1),.45)}
-@media (max-width:520px){.seizoen-chip{font-size:11px;padding:2px 8px;margin-left:6px}}
+  color:color-mix(in srgb,rgb(var(--s1)) 48%,#1a1a1a);background:rgba(var(--s1),.14);border:1px solid rgba(var(--s1),.45)}
+@media (max-width:520px){.seizoen-chip{font-size:11px;line-height:1.15;padding:2px 8px;margin-left:6px;white-space:normal;text-align:left}}
 #seizoen-doek{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9998;transition:opacity 1.2s}
 #seizoen-paneel{position:fixed;inset:0;z-index:10001;display:none;align-items:center;justify-content:center;background:rgba(20,30,40,.35);padding:16px}
 #seizoen-paneel.open{display:flex}
-#seizoen-paneel .sp-kaart{background:#fff;color:#1a2733;border-radius:16px;padding:16px;width:min(340px,100%);box-shadow:0 16px 50px rgba(0,0,0,.25);font:14px/1.4 system-ui,-apple-system,sans-serif}
+#seizoen-paneel .sp-kaart{max-height:100%;overflow-y:auto;box-sizing:border-box;background:#fff;color:#1a2733;border-radius:16px;padding:16px;width:min(340px,100%);box-shadow:0 16px 50px rgba(0,0,0,.25);font:14px/1.4 system-ui,-apple-system,sans-serif}
 #seizoen-paneel h3{margin:0 0 10px;font-size:16px}
 #seizoen-paneel .sp-keuze{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 10px;margin:0 0 4px;border-radius:10px;border:1px solid #e2e6ea;background:#fff;color:#1a2733;font:inherit;cursor:pointer;min-height:0;justify-content:flex-start}
 #seizoen-paneel .sp-keuze.actief{border-color:#1a2733;font-weight:700}
@@ -126,16 +171,15 @@ ${rouleer("html[data-seizoen] main article:not(.nu-card)")}`
       if (!t) { t = document.createElement("button"); t.type = "button"; t.className = "seizoen-teken"; t.addEventListener("click", open); zet(t); }
       t.textContent = z.teken; t.title = z.naam + " — tik om te kiezen"; t.setAttribute("aria-label", "Seizoen: " + z.naam);
       let chip = titel.querySelector(".seizoen-chip");
-      if (z.feest) {
-        if (!chip) { chip = document.createElement("button"); chip.type = "button"; chip.className = "seizoen-chip"; chip.addEventListener("click", open); zet(chip); }
-        chip.textContent = z.aftel(dagenTot(z.feest[0], z.feest[1])); chip.title = chip.textContent;
-      } else if (chip) chip.remove();
+      if (!chip) { chip = document.createElement("button"); chip.type = "button"; chip.className = "seizoen-chip"; chip.addEventListener("click", open); zet(chip); }
+      chip.textContent = tekstVoor(new Date(), st.keuze); chip.title = chip.textContent;
     }
     return { st, z };
   }
 
   const EFFECTKLEUR = { sneeuw: ["#9FC6DE", "#B9CFE0", "#7FB0D4"], blaadjes: ["#E8873A", "#C9573A", "#D9AE3A", "#A0683E"], bloesem: ["#F29AB8", "#E9A6BA", "#F5B8CC"],
-    pepernoten: ["#8A5A35", "#A0693F", "#6E4529"], glitter: ["#E0A93A", "#E85AA8", "#5A8BF0", "#9D7BF0"], oranje: ["#F59A2E", "#E8732A", "#F5B85A"] };
+    pepernoten: ["#8A5A35", "#A0693F", "#6E4529"], glitter: ["#E0A93A", "#E85AA8", "#5A8BF0", "#9D7BF0"], oranje: ["#F59A2E", "#E8732A", "#F5B85A"],
+    eitjes: ["#9CC23E", "#F0C43A", "#B48CE8", "#F29A78", "#5FBBD2"], veertjes: ["#C3A6EA", "#AFC3DC", "#EDB63F"] };
   function effect(soort) {
     if (!soort || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const oud = document.getElementById("seizoen-doek"); if (oud) oud.remove();
@@ -160,7 +204,7 @@ ${rouleer("html[data-seizoen] main article:not(.nu-card)")}`
           p.fase += .02; p.y += p.vy * dt; p.x += (p.vx + Math.sin(p.fase) * .4) * dt; p.hoek += p.draai * dt;
           ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.hoek); ctx.fillStyle = p.kleur; ctx.globalAlpha = .8;
           if (soort === "sneeuw" || soort === "pepernoten") { ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 6.28); ctx.fill(); }
-          else if (soort === "blaadjes" || soort === "bloesem") { ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * .55, 0, 0, 6.28); ctx.fill(); }
+          else if (soort === "blaadjes" || soort === "bloesem" || soort === "eitjes" || soort === "veertjes") { ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * (soort === "eitjes" ? .74 : soort === "veertjes" ? .3 : .55), 0, 0, 6.28); ctx.fill(); }
           else ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2);
           ctx.restore();
         }
@@ -211,7 +255,7 @@ ${rouleer("html[data-seizoen] main article:not(.nu-card)")}`
     const r = pasToe();
     const vandaag = new Date().toDateString();
     let gezien = null; try { gezien = localStorage.getItem(DAGKEY); } catch (e) { /* */ }
-    if (r.st.effect && gezien !== vandaag && r.z.effect) {
+    if (r.st.effect && gezien !== vandaag && r.z.effect && !isGoedeVrijdag(new Date())) {
       naOntgrendelen(() => {
         try { localStorage.setItem(DAGKEY, vandaag); } catch (e) { /* */ }
         setTimeout(() => effect(r.z.effect), 600);
@@ -219,6 +263,6 @@ ${rouleer("html[data-seizoen] main article:not(.nu-card)")}`
     }
     setInterval(pasToe, 60 * 60 * 1000);
   }
-  window.Seizoen = Object.freeze({ voor: seizoenVoor, open, kies });
+  window.Seizoen = Object.freeze({ voor: seizoenVoor, tekst: tekstVoor, open, kies });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
